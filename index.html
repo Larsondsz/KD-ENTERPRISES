@@ -3720,6 +3720,12 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <input type="text" id="rc-receiptno" placeholder="e.g. R-1045"></div>
       <div class="action-modal-field"><label>Receipt Amount (₹)</label>
         <input type="number" id="rc-amount" placeholder="0.00"></div>
+      <div class="action-modal-field"><label>EMI Amount (₹)</label>
+        <input type="number" id="rc-emi" placeholder="0.00"></div>
+      <div class="action-modal-field"><label>Mobile Number</label>
+        <input type="tel" id="rc-mobile" placeholder="10-digit mobile" autocomplete="off"></div>
+      <div class="action-modal-field"><label>In Name <span style="font-weight:400;color:var(--text3)">(whose name)</span></label>
+        <input type="text" id="rc-inname" placeholder="Name the loan / funding is in" autocomplete="off"></div>
       <div class="action-modal-field"><label>Receipt Date</label>
         <input type="date" id="rc-date" onchange="rcDateToMonth()"></div>
       <div class="action-modal-field"><label>Month</label>
@@ -3741,11 +3747,14 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 <div id="rc-import-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:560px;max-width:95vw;max-height:92vh;overflow:auto">
     <h3 style="margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:var(--green)">upload_file</span>Import Receipts from Excel</h3>
-    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">Upload a CSV / XLSX / XLS, check the column mapping, and every row is added as a <b>Pending</b> receipt case.</div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">Upload a CSV / XLSX / XLS, <b>pick the sheet</b>, tell me which column is which, and every row is added as a <b>Pending</b> receipt case.</div>
     <input type="file" id="rc-imp-file" accept=".xlsx,.xls,.csv" onchange="rcImportRead(this)">
     <div id="rc-imp-map" style="display:none;margin-top:14px">
+      <div class="action-modal-field" style="margin-bottom:12px"><label>Sheet to import from</label>
+        <select id="rc-imp-sheet" class="filter-select" style="width:100%" onchange="rcImpSheetChange()"></select>
+        <div id="rc-imp-sheet-note" style="font-size:11px;color:var(--text3);margin-top:4px"></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="rc-imp-selects"></div>
-      <div class="action-modal-field" style="margin-top:12px"><label>Month for rows without a valid date</label><input type="month" id="rc-imp-month"></div>
+      <div class="action-modal-field" style="margin-top:12px"><label>Month for these receipts</label><input type="month" id="rc-imp-month"></div>
       <div id="rc-imp-info" style="margin-top:10px;font-size:12px;color:var(--text3)"></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px">
@@ -17774,7 +17783,7 @@ function rcFiltered(ignoreStatus){
   var q=_rcV('rc-q-name').toLowerCase(), ql=_rcV('rc-q-loan').toLowerCase().replace(/\s+/g,'');
   var m=_rcV('rc-month'), st=_rcV('rc-status'), df=_rcV('rc-from'), dt=_rcV('rc-to');
   return _RC.filter(function(c){
-    if(q && (c.customer||'').toLowerCase().indexOf(q)<0) return false;
+    if(q && ((c.customer||'')+' '+(c.inName||'')+' '+(c.mobile||'')).toLowerCase().indexOf(q)<0) return false;
     if(ql && (c.loan||'').toLowerCase().replace(/\s+/g,'').indexOf(ql)<0) return false;
     if(m && c.month!==m) return false;
     if(df && (c.date||'')<df) return false;
@@ -17830,7 +17839,7 @@ function renderReceiptCases(){
         : '<button class="rc-file-btn none" onclick="rcQuickAttach(\''+id+'\')" title="Attach the receipt photo / PDF"><span class="material-icons-round">upload</span>Attach</button>';
       html+='<div class="rc-row'+(isCol?' is-col':'')+'">'
         +'<input type="checkbox" '+(isCol?'disabled':'')+' '+(_rcSel[c.id]?'checked':'')+' onchange="rcToggleSel(\''+id+'\',this.checked)">'
-        +'<div><div class="rc-name">'+_rcEsc(c.customer||'(no name)')+'</div><div class="rc-sub">'+_rcEsc(c.loan||'no loan no.')+(c.receiptNo?' · Rcpt '+_rcEsc(c.receiptNo):'')+'</div></div>'
+        +'<div><div class="rc-name">'+_rcEsc(c.customer||'(no name)')+'</div><div class="rc-sub">'+_rcEsc(c.loan||'no loan no.')+(c.inName?' · In name: '+_rcEsc(c.inName):'')+(c.mobile?' · '+_rcEsc(c.mobile):'')+(c.emi!==''&&c.emi!=null&&c.emi!==undefined?' · EMI '+_rcMoney(c.emi):'')+(c.receiptNo?' · Rcpt '+_rcEsc(c.receiptNo):'')+'</div></div>'
         +'<div class="rc-amt rc-c-amt">'+(c.amount!==''&&c.amount!=null?_rcMoney(c.amount):'—')+'</div>'
         +'<div class="rc-date rc-c-date">'+_rcDateLabel(c.date)+'</div>'
         +'<div class="rc-rem rc-c-rem" title="'+_rcEsc(c.remarks||'')+'">'+_rcEsc(c.remarks||'')+'</div>'
@@ -17941,6 +17950,9 @@ function rcOpenModal(id){
   document.getElementById('rc-customer').value=c?(c.customer||''):'';
   document.getElementById('rc-receiptno').value=c?(c.receiptNo||''):'';
   document.getElementById('rc-amount').value=c&&c.amount!==''&&c.amount!=null?c.amount:'';
+  document.getElementById('rc-emi').value=c&&c.emi!==''&&c.emi!=null?c.emi:'';
+  document.getElementById('rc-mobile').value=c?(c.mobile||''):'';
+  document.getElementById('rc-inname').value=c?(c.inName||''):'';
   document.getElementById('rc-date').value=c?(c.date||''):_rcToday();
   document.getElementById('rc-month-in').value=c?(c.month||''):_rcToday().slice(0,7);
   document.getElementById('rc-remarks').value=c?(c.remarks||''):'';
@@ -17958,7 +17970,8 @@ function rcSave(){
   if(!customer){ toast('Enter the customer name (whose receipt it is)','warning'); return; }
   var date=_rcV('rc-date'), month=_rcV('rc-month-in')||(date?date.slice(0,7):_rcToday().slice(0,7));
   var amt=_rcV('rc-amount');
-  var fields={ loan:loan, customer:customer, receiptNo:_rcV('rc-receiptno'), amount:amt===''?'':(parseFloat(amt)||0), date:date, month:month, remarks:_rcV('rc-remarks') };
+  var emiV=_rcV('rc-emi');
+  var fields={ loan:loan, customer:customer, receiptNo:_rcV('rc-receiptno'), amount:amt===''?'':(parseFloat(amt)||0), emi:emiV===''?'':(parseFloat(emiV)||0), mobile:_rcV('rc-mobile'), inName:_rcV('rc-inname'), date:date, month:month, remarks:_rcV('rc-remarks') };
   var id=_rcV('rc-id'), isNew=!id, existing=id?_RC.find(function(x){return x.id===id;}):null;
   if(isNew) id='rc'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   var ops=[];
@@ -17990,15 +18003,24 @@ function rcDownloadExcel(){
   if(typeof XLSX==='undefined'){ toast('Excel library not loaded yet — check internet','error'); return; }
   rows=rows.slice().sort(function(a,b){ return (b.month||'').localeCompare(a.month||'')||(a.status==='collected'?1:0)-(b.status==='collected'?1:0)||(a.customer||'').localeCompare(b.customer||''); });
   var data=rows.map(function(c){ return {
-    'Month':_rcMonthLabel(c.month),'Receipt Date':c.date||'','Customer':c.customer||'','Loan No':c.loan||'','Receipt No':c.receiptNo||'',
-    'Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
-  var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:18},{wch:14},{wch:12},{wch:11},{wch:13},{wch:11},{wch:34}];
+    'Month':_rcMonthLabel(c.month),'Receipt Date':c.date||'','Customer':c.customer||'','In Name':c.inName||'','Mobile':c.mobile||'','Loan No':c.loan||'','Receipt No':c.receiptNo||'',
+    'EMI Amount':c.emi===''||c.emi==null?'':Number(c.emi),'Receipt Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
+  var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:24},{wch:14},{wch:18},{wch:14},{wch:12},{wch:14},{wch:11},{wch:13},{wch:11},{wch:34}];
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Receipt Cases');
   XLSX.writeFile(wb,'KD_Receipt_Cases_'+_rcToday()+'.xlsx'); toast('Downloaded '+rows.length+' receipts');
 }
 
 /* Excel import */
-var _RC_FIELDS=[['loan','Loan Number',/loan|account|a\/c|contract/i],['customer','Customer Name',/customer|name|party|borrower/i],['receiptNo','Receipt No.',/receipt|rcpt|voucher|ref/i],['amount','Amount',/amount|amt|₹|rs\b|value/i],['date','Receipt Date',/date|dt\b/i],['remarks','Remarks',/remark|note|comment/i]];
+var _RC_FIELDS=[
+  ['loan','Loan Number',[/loan\s*(no|num|number|#)?|a\/c|account|agreement|contract/i]],
+  ['customer','Customer Name',[/customer|cm\s*name|borrower|party|client/i,/^\s*name\s*$/i,/name/i]],
+  ['emi','EMI Amount',[/emi|instal+ment|install/i]],
+  ['amount','Receipt Amount',[/receipt|rcpt/i,/fund/i,/amount|amt/i]],
+  ['mobile','Mobile Number',[/mobile|phone|contact|cell|mob\b|whats/i]],
+  ['inName','In Name (whose name)',[/in\s*name|in\s*the\s*name|name\s*of|favou?r|payee|holder|beneficiar/i]]
+];
+/* order the guesser works in, so e.g. "In Name" isn't swallowed by the generic name rule */
+var _RC_GUESS_ORDER=['loan','inName','emi','amount','mobile','customer'];
 function rcOpenImport(){
   if(_blockIfViewOnly()) return;
   if(!window.ACTIVE_DB){ toast('Select a finance company first','error'); return; }
@@ -18025,23 +18047,49 @@ function rcImportRead(inp){
   var fr=new FileReader();
   fr.onload=function(){
     try{
-      var all;
-      if(typeof XLSX==='undefined'){ all=_rcParseCsv(new TextDecoder('utf-8').decode(fr.result)); }
-      else { var wb=XLSX.read(fr.result,{type:'array',cellDates:false}); var ws=wb.Sheets[wb.SheetNames[0]];
-        all=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}); }
-      var hi=all.findIndex(function(r){return r.filter(function(x){return String(x).trim()!=='';}).length>=2;});
-      if(hi<0){ toast('No data found in the file','error'); return; }
-      var heads=all[hi].map(function(h,i){return String(h).trim()||('Column '+(i+1));});
-      _rcImp={heads:heads,rows:all.slice(hi+1).filter(function(r){return r.some(function(x){return String(x).trim()!=='';});})};
-      var used={}, html='';
-      _RC_FIELDS.forEach(function(fd){
-        var guess=heads.findIndex(function(h,i){return !used[i] && fd[2].test(h);}); if(guess>=0) used[guess]=true;
-        html+='<div class="action-modal-field"><label>'+fd[1]+'</label><select id="rc-map-'+fd[0]+'" class="filter-select" style="width:100%" onchange="rcImpInfo()"><option value="-1">(none)</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(i===guess?' selected':'')+'>'+_rcEsc(h)+'</option>';}).join('')+'</select></div>';
-      });
-      document.getElementById('rc-imp-selects').innerHTML=html; document.getElementById('rc-imp-map').style.display='block'; rcImpInfo();
+      var sheets=[];   /* [{name, all:[[...]]}] */
+      if(typeof XLSX==='undefined'){ sheets.push({name:'CSV file',all:_rcParseCsv(new TextDecoder('utf-8').decode(fr.result))}); }
+      else {
+        var wb=XLSX.read(fr.result,{type:'array',cellDates:false});
+        wb.SheetNames.forEach(function(n){ sheets.push({name:n,all:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})}); });
+      }
+      sheets.forEach(function(sh){ sh.n=sh.all.filter(function(r){return r.some(function(x){return String(x).trim()!=='';});}).length; });
+      if(!sheets.some(function(sh){return sh.n>0;})){ toast('No data found in the file','error'); return; }
+      _rcImp={sheets:sheets,heads:[],rows:[]};
+      var firstOk=sheets.findIndex(function(sh){return sh.n>0;});
+      document.getElementById('rc-imp-sheet').innerHTML=sheets.map(function(sh,i){return '<option value="'+i+'"'+(i===firstOk?' selected':'')+'>'+_rcEsc(sh.name)+' ('+sh.n+' rows)</option>';}).join('');
+      document.getElementById('rc-imp-map').style.display='block';
+      rcImpSheetChange();
     }catch(e){ toast('Could not read file — '+e.message,'error'); }
   };
   fr.readAsArrayBuffer(f);
+}
+/* load the chosen sheet: find its header row, rebuild the column dropdowns */
+function rcImpSheetChange(){
+  if(!_rcImp) return;
+  var sh=_rcImp.sheets[parseInt(document.getElementById('rc-imp-sheet').value,10)||0], all=sh.all;
+  var note=document.getElementById('rc-imp-sheet-note');
+  var hi=all.findIndex(function(r){return r.filter(function(x){return String(x).trim()!=='';}).length>=2;});
+  if(hi<0){
+    _rcImp.heads=[]; _rcImp.rows=[]; document.getElementById('rc-imp-selects').innerHTML='';
+    note.textContent='This sheet has no data — pick another sheet.';
+    document.getElementById('rc-imp-info').innerHTML=''; document.getElementById('rc-imp-go').disabled=true; return;
+  }
+  var heads=all[hi].map(function(h,i){return String(h).trim()||('Column '+(i+1));});
+  _rcImp.heads=heads;
+  _rcImp.rows=all.slice(hi+1).filter(function(r){return r.some(function(x){return String(x).trim()!=='';});});
+  note.textContent='Headers read from row '+(hi+1)+' of this sheet.';
+  var used={}, guessOf={};
+  _RC_GUESS_ORDER.forEach(function(k){
+    var fd=_RC_FIELDS.find(function(x){return x[0]===k;}), g=-1;
+    for(var r=0;r<fd[2].length && g<0;r++){ g=heads.findIndex(function(h,i){return !used[i] && fd[2][r].test(h);}); }
+    if(g>=0) used[g]=true; guessOf[k]=g;
+  });
+  var html='';
+  _RC_FIELDS.forEach(function(fd){
+    html+='<div class="action-modal-field"><label>'+fd[1]+'</label><select id="rc-map-'+fd[0]+'" class="filter-select" style="width:100%" onchange="rcImpInfo()"><option value="-1">(none)</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(i===guessOf[fd[0]]?' selected':'')+'>'+_rcEsc(h)+'</option>';}).join('')+'</select></div>';
+  });
+  document.getElementById('rc-imp-selects').innerHTML=html; rcImpInfo();
 }
 function _rcParseDate(v){
   if(v===''||v==null) return '';
@@ -18052,25 +18100,27 @@ function _rcParseDate(v){
   var t=Date.parse(s); if(!isNaN(t)){ var x=new Date(t); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }
   return '';
 }
+function _rcNum(v){ if(v===''||v==null) return ''; var n=parseFloat(String(v).replace(/[₹,\s]/g,'')); return isNaN(n)?'':n; }
+function _rcPhone(v){ if(v===''||v==null) return ''; var t=String(v).trim().replace(/\.0+$/,''); if(/^[\d.]+e\+?\d+$/i.test(t)){ t=String(Math.round(Number(t))); } return t.replace(/[^\d+\-\s,\/]/g,'').trim(); }
 function _rcImpBuild(){
-  var idx={}; _RC_FIELDS.forEach(function(fd){ idx[fd[0]]=parseInt(document.getElementById('rc-map-'+fd[0]).value,10); });
+  var idx={}; _RC_FIELDS.forEach(function(fd){ var el=document.getElementById('rc-map-'+fd[0]); idx[fd[0]]=el?parseInt(el.value,10):-1; });
   var fbMonth=_rcV('rc-imp-month')||_rcToday().slice(0,7), out=[], skipped=0, dup=0;
-  var seen={}; _RC.forEach(function(c){ seen[(c.loan||'').toLowerCase()+'|'+(c.receiptNo||'').toLowerCase()+'|'+(c.amount||'')+'|'+(c.customer||'').toLowerCase()]=1; });
+  var seen={}; _RC.forEach(function(c){ seen[(c.loan||'').toLowerCase()+'|'+(c.amount||'')+'|'+(c.customer||'').toLowerCase()]=1; });
   _rcImp.rows.forEach(function(r){
     var g=function(k){ return idx[k]>=0?r[idx[k]]:''; };
     var loan=String(g('loan')).trim(), cust=String(g('customer')).trim();
     if(!cust && loan){ try{ cust=getFundingCustomerName(loan)||''; }catch(e){} }
     if(!cust && !loan){ skipped++; return; }
-    var amt=g('amount'); amt=amt===''?'':(parseFloat(String(amt).replace(/[₹,\s]/g,''))||0);
-    var date=_rcParseDate(g('date')), rec={loan:loan,customer:cust||loan,receiptNo:String(g('receiptNo')).trim(),amount:amt,date:date,month:date?date.slice(0,7):fbMonth,remarks:String(g('remarks')).trim()};
-    var key=rec.loan.toLowerCase()+'|'+rec.receiptNo.toLowerCase()+'|'+(rec.amount||'')+'|'+rec.customer.toLowerCase();
+    var rec={loan:loan,customer:cust||loan,receiptNo:'',amount:_rcNum(g('amount')),emi:_rcNum(g('emi')),mobile:_rcPhone(g('mobile')),inName:String(g('inName')).trim(),date:'',month:fbMonth,remarks:''};
+    var key=rec.loan.toLowerCase()+'|'+(rec.amount||'')+'|'+rec.customer.toLowerCase();
     if(seen[key]){ dup++; return; } seen[key]=1; out.push(rec);
   });
   return {out:out,skipped:skipped,dup:dup};
 }
 function rcImpInfo(){
   if(!_rcImp) return; var b=_rcImpBuild();
-  document.getElementById('rc-imp-info').innerHTML='<b style="color:#166534">'+b.out.length+'</b> receipts will be added as Pending'+(b.dup?' · '+b.dup+' duplicates skipped':'')+(b.skipped?' · '+b.skipped+' rows without a name/loan skipped':'')+'.';
+  var tot=b.out.reduce(function(t,x){return t+(parseFloat(x.amount)||0);},0);
+  document.getElementById('rc-imp-info').innerHTML='<b style="color:#166534">'+b.out.length+'</b> receipts will be added as Pending'+(tot?' · total receipt amount <b>'+_rcMoney(tot)+'</b>':'')+(b.dup?' · '+b.dup+' duplicates skipped':'')+(b.skipped?' · '+b.skipped+' rows without a name/loan skipped':'')+'.';
   document.getElementById('rc-imp-go').disabled=!b.out.length;
 }
 function rcImportConfirm(){
