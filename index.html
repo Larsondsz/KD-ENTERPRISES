@@ -18921,5 +18921,72 @@ function rvpQuickDone(inp){
   }).catch(function(e){ toast(e.message||'Could not attach','error'); });
 }
 </script>
+<script id="kd-persist-session">
+/* ===== Persistent login: survive page refresh (honours 30-min inactivity timeout) ===== */
+(function(){
+  var KEY='kd_session_v1', WS_KEY='kd_session_ws_v1', restoring=false, lastWrite=0;
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ return null; } }
+  function save(role){ try{ localStorage.setItem(KEY, JSON.stringify({role:role, last:Date.now()})); lastWrite=Date.now(); }catch(e){} }
+  function clear(){ try{ localStorage.removeItem(KEY); localStorage.removeItem(WS_KEY); }catch(e){} }
+  function touch(){
+    var now=Date.now(); if(now-lastWrite<5000) return;
+    try{ if(typeof _currentUser!=='undefined' && _currentUser && _currentUser.role) save(_currentUser.role); }catch(e){}
+  }
+
+  /* save on every successful login (password, admin, face, staff) */
+  var _ss2=window._startSession;
+  window._startSession=function(){
+    var r=_ss2.apply(this,arguments);
+    try{ if(_currentUser&&_currentUser.role) save(_currentUser.role); }catch(e){}
+    return r;
+  };
+
+  /* clear on logout / timeout */
+  var _lo2=window.doLogout;
+  window.doLogout=function(){ clear(); return _lo2.apply(this,arguments); };
+
+  /* remember admin workspace choice */
+  ['openRecoveryWorkspace','openManagementWorkspace'].forEach(function(n){
+    var f=window[n]; if(typeof f!=='function') return;
+    window[n]=function(){ try{ localStorage.setItem(WS_KEY, n); }catch(e){} return f.apply(this,arguments); };
+  });
+  var _bw=window.backToWorkspaceChooser;
+  if(typeof _bw==='function') window.backToWorkspaceChooser=function(){ try{ localStorage.removeItem(WS_KEY); }catch(e){} return _bw.apply(this,arguments); };
+
+  /* don't spam the audit log with a LOGIN entry on every refresh */
+  var _al=window.addAuditLog;
+  if(typeof _al==='function') window.addAuditLog=function(type){
+    if(restoring && type==='LOGIN') return;
+    return _al.apply(this,arguments);
+  };
+
+  /* keep "last active" fresh */
+  ['mousemove','keydown','click','scroll','touchstart'].forEach(function(e){ document.addEventListener(e,touch,{passive:true}); });
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') touch(); });
+  window.addEventListener('pagehide',function(){ lastWrite=0; touch(); });
+
+  /* restore on load */
+  function restore(){
+    var s=load();
+    if(!s || !s.role) return;
+    if(Date.now()-s.last > SESSION_TIMEOUT){ clear(); return; }
+    if(typeof _rtdb==='undefined') return;
+    restoring=true;
+    try{
+      _selectedRole=s.role; _currentUser={role:s.role};
+      _startSession();
+      _lastActivity=s.last;
+      if(s.role==='admin'){
+        var ws=null; try{ ws=localStorage.getItem(WS_KEY); }catch(e){}
+        if(ws && typeof window[ws]==='function') window[ws]();
+      }
+    }catch(e){ console.warn('Session restore failed',e); clear(); try{ _currentUser=null; }catch(_){} }
+    restoring=false;
+  }
+  if(document.readyState==='complete') setTimeout(restore,0);
+  else window.addEventListener('load',function(){ setTimeout(restore,0); });
+})();
+</script>
+
 </body>
 </html>
