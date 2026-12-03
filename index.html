@@ -2614,6 +2614,48 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 /* keep camera / photo viewers dark (they sit over live video / images) */
 #expense-photo-modal{background:rgba(15,23,42,.88)}
 </style>
+<style id="admin-login-theme">
+/* ===== Admin Panel login — separate, darker "control room" look ===== */
+@keyframes admLogoSpinBig{0%{transform:rotate(0) scale(1);filter:drop-shadow(0 0 0 rgba(240,180,41,0))}100%{transform:rotate(720deg) scale(2.1);filter:drop-shadow(0 0 28px rgba(240,180,41,.85))}}
+@keyframes admLogoIn{0%{transform:rotate(-540deg) scale(.4);opacity:0}100%{transform:rotate(0) scale(1);opacity:1}}
+@keyframes admCardIn{0%{opacity:0;transform:translateY(26px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes admGridMove{0%{background-position:0 0}100%{background-position:48px 48px}}
+@keyframes admRing{0%{transform:scale(.7);opacity:.7}100%{transform:scale(1.7);opacity:0}}
+#face-modal{z-index:9600!important}
+#admin-login{display:none;position:fixed;inset:0;z-index:9500;align-items:center;justify-content:center;flex-direction:column;
+  background:radial-gradient(ellipse at 50% 30%,#14213d 0%,#070b16 62%,#02040a 100%);color:#e8edf7;
+  font-family:'DM Sans','Segoe UI',system-ui,sans-serif;opacity:0;transition:opacity .45s ease}
+#admin-login.open{display:flex}
+#admin-login.show{opacity:1}
+#admin-login .adm-grid{position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(240,180,41,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(240,180,41,.07) 1px,transparent 1px);
+  background-size:48px 48px;animation:admGridMove 6s linear infinite}
+#admin-login .adm-logo-wrap{position:relative;width:120px;height:120px;margin-bottom:22px;display:flex;align-items:center;justify-content:center}
+#admin-login .adm-logo-wrap::before,#admin-login .adm-logo-wrap::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(240,180,41,.55);animation:admRing 2.8s ease-out infinite}
+#admin-login .adm-logo-wrap::after{animation-delay:1.4s}
+#admin-login .kd-mark.adm-logo{width:120px!important;height:120px!important;animation:admLogoIn 1s cubic-bezier(.16,1,.3,1) both,kdGlow 4s ease-in-out 1s infinite;filter:drop-shadow(0 0 22px rgba(240,180,41,.55))}
+#admin-login .adm-card{position:relative;width:400px;max-width:92vw;padding:30px 32px 26px;border-radius:18px;
+  background:linear-gradient(160deg,rgba(24,34,60,.92),rgba(10,15,30,.94));border:1px solid rgba(240,180,41,.35);
+  box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.03) inset,0 0 60px rgba(240,180,41,.08);
+  animation:admCardIn .7s cubic-bezier(.16,1,.3,1) .25s both}
+#admin-login .adm-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  color:#f0b429;background:rgba(240,180,41,.1);border:1px solid rgba(240,180,41,.4)}
+#admin-login .adm-title{margin:14px 0 4px;font-size:25px;font-weight:700;letter-spacing:.3px;color:#fff}
+#admin-login .adm-sub{font-size:13px;color:#8b97b3;margin-bottom:22px}
+#admin-login label{display:block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8b97b3;margin-bottom:8px}
+#admin-login .adm-input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:10px;font-size:15px;color:#fff;
+  background:rgba(2,6,18,.7);border:1px solid rgba(139,151,179,.35);outline:none;font-family:inherit;transition:border-color .2s,box-shadow .2s}
+#admin-login .adm-input:focus{border-color:#f0b429;box-shadow:0 0 0 3px rgba(240,180,41,.18)}
+#admin-login .adm-btn{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  color:#1a1305;background:linear-gradient(135deg,#f7d060,#f0b429 55%,#d98e0b);box-shadow:0 8px 24px rgba(240,180,41,.3);transition:transform .15s,box-shadow .15s}
+#admin-login .adm-btn:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(240,180,41,.42)}
+#admin-login .adm-btn:disabled{opacity:.6;cursor:wait;transform:none}
+#admin-login .adm-btn.ghost{margin-top:10px;color:#f0b429;background:transparent;border:1px solid rgba(240,180,41,.4);box-shadow:none;letter-spacing:1.5px;font-size:12px}
+#admin-login .adm-err{display:none;margin-top:12px;font-size:13px;color:#ff8a8a;background:rgba(255,80,80,.1);border:1px solid rgba(255,80,80,.3);padding:8px 12px;border-radius:8px}
+#admin-login .adm-back{display:block;margin:16px auto 0;background:none;border:0;color:#8b97b3;font-family:inherit;font-size:12px;cursor:pointer;letter-spacing:.5px}
+#admin-login .adm-back:hover{color:#fff}
+#admin-login .adm-foot{position:relative;margin-top:20px;font-size:11px;letter-spacing:1px;color:#56627d;text-transform:uppercase}
+</style>
 <body>
 
 <!-- ===== AUTH SCREEN ===== -->
@@ -2621,7 +2663,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div class="auth-bg-grid"></div>
   <div class="auth-center">
     <div class="auth-logo-wrap">
-      <div class="auth-logo-emblem kd-mark kd-mark-hero" role="img" aria-label="KD Enterprises"></div>
+      <div class="auth-logo-emblem kd-mark kd-mark-hero" role="img" aria-label="KD Enterprises" onclick="toggleAdminLogin()" style="cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none"></div>
       <div>
         <div class="auth-brand">KD Enterprises</div>
         <div class="auth-tagline">Recovery Management System</div>
@@ -2633,14 +2675,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="auth-field">
         <label>Login As</label>
         <div class="auth-role-select">
-          <button class="auth-role-btn selected" onclick="selectRole('admin')" id="role-btn-admin">
-            <span class="material-icons-round" style="font-size:16px">admin_panel_settings</span>Admin
-          </button>
-          <button class="auth-role-btn" onclick="selectRole('staff')" id="role-btn-staff">
+          <button type="button" class="auth-role-btn selected" id="role-btn-staff" style="cursor:default">
             <span class="material-icons-round" style="font-size:16px">badge</span>Staff
           </button>
-          <button class="auth-role-btn" onclick="selectRole('director')" id="role-btn-director">
-            <span class="material-icons-round" style="font-size:16px">visibility</span>Director
+          <button type="button" class="auth-role-btn selected" id="role-btn-admin" style="display:none;cursor:default">
+            <span class="material-icons-round" style="font-size:16px">admin_panel_settings</span>Admin
           </button>
         </div>
       </div>
@@ -2658,6 +2697,24 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     </div>
     <div class="auth-footer">KD Enterprises RMS · Secure Access · All sessions logged</div>
   </div>
+</div>
+
+<!-- ===== ADMIN PANEL LOGIN (opened by clicking the KD logo) ===== -->
+<div id="admin-login">
+  <div class="adm-grid"></div>
+  <div class="adm-logo-wrap"><div class="kd-mark adm-logo" role="img" aria-label="KD Enterprises"></div></div>
+  <div class="adm-card">
+    <span class="adm-badge"><span class="material-icons-round" style="font-size:14px">shield</span>Restricted Access</span>
+    <div class="adm-title">Admin Panel</div>
+    <div class="adm-sub">Authorized administrators only. Enter your admin password.</div>
+    <label for="adm-password">Admin Password</label>
+    <input class="adm-input" type="password" id="adm-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') adminPanelLogin(); if(event.key==='Escape') closeAdminLogin();">
+    <div class="adm-err" id="adm-error">Incorrect admin password.</div>
+    <button class="adm-btn" id="adm-btn" onclick="adminPanelLogin()"><span id="adm-btn-text">Authorize</span></button>
+    <button class="adm-btn ghost" onclick="_selectedRole='admin';openFaceModal('login')"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;margin-right:6px">face</span>Face Unlock</button>
+    <button class="adm-back" onclick="closeAdminLogin()">&larr; Back to staff login</button>
+  </div>
+  <div class="adm-foot">KD Enterprises · Admin Console · All sessions logged</div>
 </div>
 
 <!-- ===== FACE UNLOCK SCANNER MODAL ===== -->
@@ -10632,7 +10689,7 @@ let _sessionCountdownTimer = null;
 const SESSION_TIMEOUT = 30 * 60 * 1000;
 const SESSION_WARNING = 29 * 60 * 1000;
 let _lastActivity = Date.now();
-let _selectedRole = 'admin';
+let _selectedRole = 'staff';
 const AUTH_PATH = 'kd_auth';
 let _commissions = {};
 let _financeCommStats = {};
@@ -10750,11 +10807,52 @@ async function _hashPassword(pass){
 }
 
 function selectRole(role){
-  _selectedRole = role;
-  document.getElementById('role-btn-admin').classList.toggle('selected', role==='admin');
-  document.getElementById('role-btn-staff').classList.toggle('selected', role==='staff');
-  document.getElementById('role-btn-director').classList.toggle('selected', role==='director');
-  document.getElementById('auth-password').focus();
+  /* Only Staff is shown by default. Admin is reached by clicking the KD logo (see toggleAdminLogin). */
+  _selectedRole = (role==='admin') ? 'admin' : 'staff';
+  document.getElementById('role-btn-staff').style.display = _selectedRole==='staff' ? '' : 'none';
+  document.getElementById('role-btn-admin').style.display = _selectedRole==='admin' ? '' : 'none';
+  var pw=document.getElementById('auth-password'), er=document.getElementById('auth-error');
+  if(pw){ pw.value=''; pw.focus(); }
+  if(er) er.style.display='none';
+}
+var _admBusy=false;
+/* Click the KD logo: it spins + grows, then the Admin Panel login fades in */
+function toggleAdminLogin(){
+  if(_admBusy) return; _admBusy=true;
+  var logo=document.querySelector('#auth-screen .auth-logo-emblem'), ov=document.getElementById('admin-login');
+  if(logo) logo.style.animation='admLogoSpinBig .9s cubic-bezier(.55,0,.25,1) forwards';
+  setTimeout(function(){
+    _selectedRole='admin';
+    ov.classList.add('open');
+    var l=ov.querySelector('.adm-logo'); if(l){ l.style.animation='none'; void l.offsetWidth; l.style.animation=''; }
+    requestAnimationFrame(function(){ ov.classList.add('show'); });
+    var pw=document.getElementById('adm-password'); pw.value=''; document.getElementById('adm-error').style.display='none';
+    setTimeout(function(){ pw.focus(); _admBusy=false; },600);
+    if(logo) setTimeout(function(){ logo.style.animation=''; },500);
+  },780);
+}
+function closeAdminLogin(){
+  var ov=document.getElementById('admin-login'); if(!ov) return;
+  ov.classList.remove('show');
+  setTimeout(function(){ ov.classList.remove('open'); },450);
+  selectRole('staff');
+}
+function _adminOverlayHide(){
+  var ov=document.getElementById('admin-login'); if(!ov) return;
+  ov.classList.remove('show','open'); var pw=document.getElementById('adm-password'); if(pw) pw.value='';
+}
+async function adminPanelLogin(){
+  var pw=document.getElementById('adm-password'), err=document.getElementById('adm-error'), btn=document.getElementById('adm-btn'), bt=document.getElementById('adm-btn-text');
+  if(!pw.value){ err.style.display='block'; err.textContent='Please enter the admin password.'; return; }
+  err.style.display='none'; bt.innerHTML='<span class="spinner"></span>'; btn.disabled=true;
+  try{
+    var hash=await _hashPassword(pw.value);
+    var snap=await _rtdb.ref(AUTH_PATH+'/users/admin/passwordHash').once('value'), stored=snap.val();
+    if(!stored){ await _initDefaultPasswords(); stored=(await _rtdb.ref(AUTH_PATH+'/users/admin/passwordHash').once('value')).val(); }
+    if(hash===stored){ _selectedRole='admin'; _currentUser={role:'admin'}; _startSession(); }
+    else{ err.style.display='block'; err.textContent='Incorrect admin password.'; pw.value=''; pw.focus(); }
+  }catch(e){ err.style.display='block'; err.textContent='Login error: '+e.message; console.error(e); }
+  bt.textContent='Authorize'; btn.disabled=false;
 }
 
 async function doLogin(){
@@ -10826,6 +10924,7 @@ async function _initDefaultPasswords(){
 }
 
 function _startSession(){
+  try{ _adminOverlayHide(); }catch(e){}
   document.body.classList.remove('mode-recovery','mode-management');
   document.getElementById('auth-screen').style.display='none';
   if(_currentUser.role==='admin'){
@@ -10959,7 +11058,7 @@ function doLogout(){
   document.getElementById('user-badge').style.display='none';
   document.getElementById('session-timer').style.display='none';
   document.getElementById('auth-screen').style.display='flex';
-  selectRole('admin');
+  selectRole('staff');
   toast('Logged out successfully','success');
 }
 
