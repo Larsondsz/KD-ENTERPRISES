@@ -3953,13 +3953,13 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="page-sub">Repo register — vehicle, kit PDF, amount to receive, cash given to recovery person &amp; balance in hand</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <button class="top-btn" onclick="rvExportCSV()"><span class="material-icons-round mi">download</span>Export CSV</button>
+      <button class="top-btn" onclick="rvOpenExport()"><span class="material-icons-round mi">download</span>Export Excel</button>
       <button class="top-btn accent" onclick="rvOpenModal()"><span class="material-icons-round mi">add</span>Add Repo Vehicle</button>
     </div>
   </div>
   <div class="stats-grid" id="rv-stats" style="margin-bottom:18px"></div>
   <div class="list-controls" style="flex-wrap:wrap;gap:8px">
-    <input type="text" id="rv-q" class="filter-btn" placeholder="Search vehicle no / loan / customer / chassis / engine / CM / repo by…" style="width:340px;max-width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:6px 12px;color:var(--text);outline:none;" oninput="renderRepoVehicles()">
+    <input type="text" id="rv-q" class="filter-btn" placeholder="Search vehicle no / loan / customer / chassis / engine / repo by…" style="width:340px;max-width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:6px 12px;color:var(--text);outline:none;" oninput="renderRepoVehicles()">
     <select class="filter-select" id="rv-type" onchange="renderRepoVehicles()">
       <option value="">All (Repo + Left)</option>
       <option value="repo">Repossessed</option>
@@ -3981,10 +3981,8 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <table>
       <thead>
         <tr>
-          <th>#</th><th>Repo Date</th><th>Vehicle No.</th><th>Loan No.</th><th>Customer</th><th>CM Name</th>
-          <th>Chassis</th><th>Engine</th><th>Bucket</th><th>Type</th><th>Repo By</th>
-          <th style="text-align:right">Amt To Receive ₹</th><th style="text-align:right">Given To Recovery ₹</th>
-          <th style="text-align:right">In Hand ₹</th><th>Kit PDF</th><th>Actions</th>
+          <th>#</th><th>Repo Date</th><th>Vehicle No.</th><th>Customer</th><th>Type</th>
+          <th style="text-align:right">In Hand ₹</th><th style="width:44px"></th>
         </tr>
       </thead>
       <tbody id="rv-tbody"></tbody>
@@ -4012,7 +4010,6 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="form-field"><label>Vehicle Number *</label><input type="text" id="rv-vehicle" placeholder="MH04XX0000" style="text-transform:uppercase" onchange="rvAutofill('vehicle')"></div>
       <div class="form-field"><label>Loan Number</label><input type="text" id="rv-loan" placeholder="Loan / account no." onchange="rvAutofill('loan')"></div>
       <div class="form-field"><label>Customer Name</label><input type="text" id="rv-customer" placeholder="Customer name"></div>
-      <div class="form-field"><label>CM Name</label><input type="text" id="rv-cm" placeholder="CM name"></div>
       <div class="form-field"><label>Chassis No.</label><input type="text" id="rv-chassis" style="text-transform:uppercase"></div>
       <div class="form-field"><label>Engine No.</label><input type="text" id="rv-engine" style="text-transform:uppercase"></div>
       <div class="form-field"><label>Date of Repo</label><input type="date" id="rv-date"></div>
@@ -4025,6 +4022,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <div class="form-field"><label>Given To Recovery Person ₹</label><input type="number" id="rv-given" min="0" step="any" placeholder="0" oninput="rvCalc()"></div>
         <div class="form-field"><label>Recovery Person Name</label><input type="text" id="rv-person" placeholder="Who received the cash"></div>
         <div class="form-field"><label>In Hand ₹ (auto)</label><input type="text" id="rv-inhand" readonly style="font-weight:800;opacity:.9" value="₹0"></div>
+      </div>
+      <div class="form-field" style="margin-top:12px">
+        <label>Proof of cash given to recovery person (screenshot / photo / PDF)</label>
+        <input type="file" id="rv-proof-file" accept="application/pdf,image/*" multiple onchange="rvpPickFiles(this)">
+        <div id="rv-proof-preview" style="font-size:12px;color:var(--text2);margin-top:6px"></div>
       </div>
     </div>
     <div class="form-field" style="margin-bottom:14px">
@@ -4055,6 +4057,33 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
 </div>
 <input type="file" id="rv-quick-file" accept="application/pdf,image/*" multiple style="display:none" onchange="rvQuickAttachDone(this)">
+<input type="file" id="rv-quick-proof" accept="application/pdf,image/*" multiple style="display:none" onchange="rvpQuickDone(this)">
+
+<div class="modal-overlay" id="rv-proofs-modal">
+  <div class="modal" style="width:520px">
+    <h3>Proof of Cash Given</h3>
+    <div id="rv-proofs-who" style="font-size:12px;color:var(--text2);margin-bottom:10px"></div>
+    <div id="rv-proofs-list"></div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="rvpAddMore()"><span class="material-icons-round mi">attach_file</span>Add more</button>
+      <button class="top-btn accent" onclick="rvpClose()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="rv-export-modal">
+  <div class="modal" style="width:440px">
+    <h3>Export to Excel</h3>
+    <div id="rv-export-info" style="font-size:12px;color:var(--text2);margin-bottom:12px"></div>
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">Include “Repossessed By” (who repossessed the vehicle) in the file?</div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:4px">Choose No to leave that column out of the download.</div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="rvExportClose()">Cancel</button>
+      <button class="top-btn" onclick="rvDoExport(false)"><span class="material-icons-round mi">visibility_off</span>No, leave it out</button>
+      <button class="top-btn accent" onclick="rvDoExport(true)"><span class="material-icons-round mi">check</span>Yes, include</button>
+    </div>
+  </div>
+</div>
 
 <!-- ===== ANALYTICS ===== -->
 <div id="page-analytics" class="page">
@@ -18473,6 +18502,9 @@ function rcImportConfirm(){
 
 /* ================= REPOSSESSED VEHICLES ================= */
 var _RV=[], _rvRef=null, _rvPath=null, _rvPicked=[], _rvFilesId=null, _rvFilesCache={}, _rvQuickId=null;
+var _rvOpen={};
+function rvToggle(id){ if(_rvOpen[id]) delete _rvOpen[id]; else _rvOpen[id]=1; renderRepoVehicles(); }
+var _rvPickedProof=[], _rvProofCache={}, _rvProofId=null, _rvQuickProofId=null;
 function _rvEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function _rvV(id){ var e=document.getElementById(id); return e?(e.value||'').trim():''; }
 function _rvN(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
@@ -18490,7 +18522,7 @@ function rvEnsureListener(){
     if(typeof _rtdb==='undefined' || !_rtdb || !window.ACTIVE_DB) return;
     var p=_fbPath('repo_vehicles'); if(p===_rvPath) return;
     if(_rvRef){ try{_rvRef.off();}catch(e){} }
-    _rvPath=p; _RV=[]; _rvFilesCache={}; _rvRef=_rtdb.ref(p);
+    _rvPath=p; _RV=[]; _rvFilesCache={}; _rvProofCache={}; _rvRef=_rtdb.ref(p);
     _rvRef.on('value',function(snap){
       var v=snap.val()||{};
       _RV=Object.keys(v).map(function(k){var o=v[k]||{}; o.id=k; return o;});
@@ -18511,7 +18543,7 @@ function rvFiltered(){
     var byf=_rvV('rv-by-f'); if(byf && (c.repoBy||'').trim()!==byf) return false;
     if(ih){ var h=_rvInHand(c); if(ih==='pos' && !(h>0)) return false; if(ih==='zero' && h!==0) return false; }
     if(q){
-      var hay=[c.vehicleNo,c.loan,c.customer,c.cm,c.chassis,c.engine,c.recoveryPerson,c.repoBy].join(' ').toLowerCase().replace(/\s+/g,'');
+      var hay=[c.vehicleNo,c.loan,c.customer,c.chassis,c.engine,c.recoveryPerson,c.repoBy].join(' ').toLowerCase().replace(/\s+/g,'');
       if(hay.indexOf(q)<0) return false;
     }
     return true;
@@ -18554,28 +18586,40 @@ function renderRepoVehicles(){
   document.getElementById('rv-info').textContent=rows.length+' of '+all.length+' vehicles';
 
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="16" style="text-align:center;padding:40px;color:var(--text3)">'+(all.length?'No vehicles match the filters':'No repossessed vehicles yet — click “Add Repo Vehicle”')+'</td></tr>';
+    body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3)">'+(all.length?'No vehicles match the filters':'No repossessed vehicles yet — click “Add Repo Vehicle”')+'</td></tr>';
     document.getElementById('rv-tfoot').innerHTML=''; return;
   }
   var rowFn=function(c,i){
-    var h=_rvInHand(c), isRepo=(c.repoType||'repo')==='repo';
+    var h=_rvInHand(c), isRepo=(c.repoType||'repo')==='repo', open=!!_rvOpen[c.id];
     var typeB=isRepo?'<span style="background:rgba(46,204,113,.15);color:var(--green);padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap">REPO</span>'
                     :'<span style="background:rgba(243,156,18,.15);color:#f39c12;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap">LEFT FROM OUTSIDE</span>';
     var kit=c.hasFile?'<button class="top-btn" style="padding:4px 10px;font-size:11px" onclick="rvOpenFiles(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:15px;color:#e74c3c">picture_as_pdf</span>'+(c.fileCount||1)+'</button>'
                      :'<button class="top-btn" style="padding:4px 10px;font-size:11px;opacity:.75" onclick="rvQuickAttach(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:15px">upload</span>Upload</button>';
-    return '<tr>'
+    var needProof=_rvN(c.givenToRecovery)>0;
+    var proof=c.hasProof?'<button class="top-btn" style="padding:4px 10px;font-size:11px" title="View proof of cash given" onclick="rvpOpen(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:15px;color:var(--green)">receipt_long</span>'+(c.proofCount||1)+'</button>'
+                :'<button class="top-btn" style="padding:4px 10px;font-size:11px;'+(needProof?'border-color:rgba(243,156,18,.6);color:#f39c12':'opacity:.75')+'" onclick="rvpQuickAttach(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:15px">upload</span>Upload</button>';
+    var f=function(label,val){ return '<div><div style="font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin-bottom:3px">'+label+'</div><div style="font-size:13px;font-weight:600;word-break:break-word">'+val+'</div></div>'; };
+    var main='<tr style="cursor:pointer'+(open?';background:rgba(52,152,219,.06)':'')+'" onclick="rvToggle(\''+c.id+'\')">'
       +'<td>'+(i+1)+'</td><td style="white-space:nowrap">'+_rvDate(c.repoDate)+'</td>'
       +'<td style="font-weight:700;white-space:nowrap">'+_rvEsc(c.vehicleNo||'—')+'</td>'
-      +'<td>'+_rvEsc(c.loan||'—')+'</td><td>'+_rvEsc(c.customer||'—')+'</td><td>'+_rvEsc(c.cm||'—')+'</td>'
-      +'<td style="font-size:11px">'+_rvEsc(c.chassis||'—')+'</td><td style="font-size:11px">'+_rvEsc(c.engine||'—')+'</td>'
-      +'<td>'+_rvEsc(c.bucket||'—')+'</td><td>'+typeB+'</td><td style="white-space:nowrap;font-weight:600">'+_rvEsc(c.repoBy||'—')+'</td>'
-      +'<td style="text-align:right">'+_rvMoney(c.amtToReceive)+'</td>'
-      +'<td style="text-align:right">'+_rvMoney(c.givenToRecovery)+(c.recoveryPerson?'<div style="font-size:10px;color:var(--text3)">'+_rvEsc(c.recoveryPerson)+'</div>':'')+'</td>'
+      +'<td>'+_rvEsc(c.customer||'—')+'</td><td>'+typeB+'</td>'
       +'<td style="text-align:right;font-weight:800;color:'+(h>0?'var(--red)':'var(--green)')+'">'+_rvMoney(h)+'</td>'
-      +'<td>'+kit+'</td>'
-      +'<td style="white-space:nowrap"><button class="top-btn" style="padding:4px 8px" title="Edit" onclick="rvOpenModal(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:16px">edit</span></button> '
-      +'<button class="top-btn" style="padding:4px 8px;color:var(--red);border-color:rgba(231,76,60,.3)" title="Delete" onclick="rvDelete(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:16px">delete</span></button></td>'
-      +'</tr>';
+      +'<td style="text-align:center"><span class="material-icons-round" style="font-size:22px;color:var(--text3);transition:transform .2s;transform:rotate('+(open?'180':'0')+'deg)">expand_more</span></td></tr>';
+    if(!open) return main;
+    var detail='<tr><td colspan="7" style="padding:0;background:rgba(127,127,127,.04)"><div style="padding:14px 18px 16px">'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 20px">'
+      +f('Loan No.',_rvEsc(c.loan||'—'))+f('Chassis',_rvEsc(c.chassis||'—'))+f('Engine',_rvEsc(c.engine||'—'))+f('Bucket',_rvEsc(c.bucket||'—'))
+      +f('Repo By',_rvEsc(c.repoBy||'—'))
+      +f('Amt To Receive',_rvMoney(c.amtToReceive))+f('Given To Recovery',_rvMoney(c.givenToRecovery))
+      +f('Recovery Person',_rvEsc(c.recoveryPerson||'—'))
+      +f('Kit PDF',kit)+f('Cash Proof',proof)
+      +(c.remarks?'<div style="grid-column:1/-1">'+f('Remarks',_rvEsc(c.remarks))+'</div>':'')
+      +'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:14px">'
+      +'<button class="top-btn" onclick="rvOpenModal(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:16px">edit</span>Edit</button>'
+      +'<button class="top-btn" style="color:var(--red);border-color:rgba(231,76,60,.3)" onclick="rvDelete(\''+c.id+'\')"><span class="material-icons-round mi" style="font-size:16px">delete</span>Delete</button>'
+      +'</div></div></td></tr>';
+    return main+detail;
   };
   /* group month-wise: newest month first, each with its own numbering + subtotal */
   var groups={}; rows.forEach(function(c){ var k=c.month||(c.repoDate?c.repoDate.slice(0,7):'')||'none'; (groups[k]=groups[k]||[]).push(c); });
@@ -18584,14 +18628,12 @@ function renderRepoVehicles(){
     var g=groups[k];
     var sA=tot(g,function(c){return _rvN(c.amtToReceive);}), sG=tot(g,function(c){return _rvN(c.givenToRecovery);}), sH=tot(g,_rvInHand);
     var rp=g.filter(function(c){return (c.repoType||'repo')==='repo';}).length;
-    var head='<tr style="background:rgba(52,152,219,.12);font-weight:800"><td colspan="11" style="padding:10px 12px"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;margin-right:6px">calendar_month</span>'+(k==='none'?'No date':_rvMonthLabel(k))+' <span style="font-weight:600;color:var(--text2);font-size:12px">· '+g.length+' vehicle'+(g.length>1?'s':'')+' ('+rp+' repo, '+(g.length-rp)+' left from outside)</span></td>'
-      +'<td style="text-align:right">'+_rvMoney(sA)+'</td><td style="text-align:right">'+_rvMoney(sG)+'</td><td style="text-align:right;color:'+(sH>0?'var(--red)':'var(--green)')+'">'+_rvMoney(sH)+'</td><td colspan="2"></td></tr>';
+    var head='<tr style="background:rgba(52,152,219,.12);font-weight:800"><td colspan="5" style="padding:10px 12px"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;margin-right:6px">calendar_month</span>'+(k==='none'?'No date':_rvMonthLabel(k))+' <span style="font-weight:600;color:var(--text2);font-size:12px">· '+g.length+' vehicle'+(g.length>1?'s':'')+' ('+rp+' repo, '+(g.length-rp)+' left from outside)</span></td>'
+      +'<td style="text-align:right;color:'+(sH>0?'var(--red)':'var(--green)')+'">'+_rvMoney(sH)+'</td><td></td></tr>';
     return head+g.map(rowFn).join('');
   }).join('');
-  document.getElementById('rv-tfoot').innerHTML='<tr style="font-weight:800"><td colspan="11" style="text-align:right">TOTAL ('+rows.length+')</td>'
-    +'<td style="text-align:right">'+_rvMoney(tot(rows,function(c){return _rvN(c.amtToReceive);}))+'</td>'
-    +'<td style="text-align:right">'+_rvMoney(tot(rows,function(c){return _rvN(c.givenToRecovery);}))+'</td>'
-    +'<td style="text-align:right;color:var(--red)">'+_rvMoney(tot(rows,_rvInHand))+'</td><td colspan="2"></td></tr>';
+  document.getElementById('rv-tfoot').innerHTML='<tr style="font-weight:800"><td colspan="5" style="text-align:right">TOTAL ('+rows.length+')</td>'
+    +'<td style="text-align:right;color:var(--red)">'+_rvMoney(tot(rows,_rvInHand))+'</td><td></td></tr>';
 }
 function rvSetMonth(m){ var e=document.getElementById('rv-month'); if(e) e.value=m; renderRepoVehicles(); }
 function rvClearFilters(){ ['rv-q','rv-type','rv-month','rv-bucket','rv-by-f','rv-inhand-f'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderRepoVehicles(); }
@@ -18623,13 +18665,17 @@ function rvOpenModal(id){
   document.getElementById('rv-id').value=c?c.id:'';
   document.getElementById('rv-modal-title').textContent=c?'Edit Repossessed Vehicle':'Add Repossessed Vehicle';
   var set=function(i,v){document.getElementById(i).value=v==null?'':v;};
-  set('rv-vehicle',c&&c.vehicleNo); set('rv-loan',c&&c.loan); set('rv-customer',c&&c.customer); set('rv-cm',c&&c.cm);
+  set('rv-vehicle',c&&c.vehicleNo); set('rv-loan',c&&c.loan); set('rv-customer',c&&c.customer);
   set('rv-chassis',c&&c.chassis); set('rv-engine',c&&c.engine); set('rv-date',c?c.repoDate:_rvToday());
   set('rv-bucket-in',c&&c.bucket); set('rv-amt',c&&c.amtToReceive!==''?c.amtToReceive:''); set('rv-given',c&&c.givenToRecovery!==''?c.givenToRecovery:'');
   set('rv-person',c&&c.recoveryPerson); set('rv-by',c&&c.repoBy); set('rv-remarks',c&&c.remarks);
   var outside=c&&c.repoType==='outside';
   document.getElementById('rv-type-repo').checked=!outside; document.getElementById('rv-type-out').checked=!!outside;
   document.getElementById('rv-file').value=''; _rvPicked=[];
+  document.getElementById('rv-proof-file').value=''; _rvPickedProof=[];
+  var nP=c&&c.hasProof?(parseInt(c.proofCount,10)||1):0;
+  document.getElementById('rv-proof-preview').setAttribute('data-existing',nP?nP+' proof file(s) already attached — new ones are added. Use the Cash Proof button in the list to view or delete.':'');
+  rvpRenderPicked();
   var nF=c&&c.hasFile?(parseInt(c.fileCount,10)||1):0;
   document.getElementById('rv-file-preview').setAttribute('data-existing',nF?nF+' file(s) already attached — new ones are added. Use the Kit PDF button in the list to view or delete.':'');
   rvRenderPicked(); rvCalc(); rvTypeStyle();
@@ -18734,7 +18780,7 @@ function rvSave(){
   var date=_rvV('rv-date');
   var amt=_rvV('rv-amt'), given=_rvV('rv-given');
   var fields={
-    vehicleNo:vehicle, loan:_rvV('rv-loan'), customer:_rvV('rv-customer'), cm:_rvV('rv-cm'),
+    vehicleNo:vehicle, loan:_rvV('rv-loan'), customer:_rvV('rv-customer'),
     chassis:_rvV('rv-chassis').toUpperCase(), engine:_rvV('rv-engine').toUpperCase(),
     repoDate:date, month:(date||_rvToday()).slice(0,7), bucket:_rvV('rv-bucket-in'),
     amtToReceive:amt===''?0:_rvN(amt), givenToRecovery:given===''?0:_rvN(given), recoveryPerson:_rvV('rv-person'), repoBy:_rvV('rv-by'),
@@ -18751,7 +18797,13 @@ function rvSave(){
     _rvPicked.forEach(function(f,k){ var fid='f'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4); ops.push(_rtdb.ref(_fbPath('repo_files/'+id+'/'+fid)).set({data:f.data,type:f.type,name:f.name})); });
     delete _rvFilesCache[id];
   }
-  if(isNew){ fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); if(fields.hasFile===undefined){ fields.hasFile=false; fields.fileCount=0; } ops.push(_rvRef.child(id).set(fields)); }
+  if(_rvPickedProof.length){
+    var prevP=(existing&&existing.hasProof)?(parseInt(existing.proofCount,10)||1):0;
+    fields.hasProof=true; fields.proofCount=prevP+_rvPickedProof.length;
+    _rvPickedProof.forEach(function(f,k){ var fid='p'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4); ops.push(_rtdb.ref(_fbPath('repo_proofs/'+id+'/'+fid)).set({data:f.data,type:f.type,name:f.name})); });
+    delete _rvProofCache[id];
+  }
+  if(isNew){ fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); if(fields.hasProof===undefined){ fields.hasProof=false; fields.proofCount=0; } if(fields.hasFile===undefined){ fields.hasFile=false; fields.fileCount=0; } ops.push(_rvRef.child(id).set(fields)); }
   else ops.push(_rvRef.child(id).update(fields));
   var btn=document.getElementById('rv-save-btn'); btn.disabled=true;
   Promise.all(ops).then(function(){
@@ -18762,21 +18814,111 @@ function rvSave(){
 function rvDelete(id){
   if(_blockIfViewOnly()) return;
   var c=_RV.find(function(x){return x.id===id;}); if(!c) return;
-  if(!confirm('Delete repo entry for '+(c.vehicleNo||'this vehicle')+'? Uploaded kit files will also be removed.')) return;
-  Promise.all([_rvRef.child(id).remove(), _rtdb.ref(_fbPath('repo_files/'+id)).remove()]).then(function(){
-    delete _rvFilesCache[id]; toast('Repo entry deleted');
+  if(!confirm('Delete repo entry for '+(c.vehicleNo||'this vehicle')+'? Uploaded kit files and cash proofs will also be removed.')) return;
+  Promise.all([_rvRef.child(id).remove(), _rtdb.ref(_fbPath('repo_files/'+id)).remove(), _rtdb.ref(_fbPath('repo_proofs/'+id)).remove()]).then(function(){
+    delete _rvFilesCache[id]; delete _rvProofCache[id]; toast('Repo entry deleted');
     try{ addAuditLog('REPO','Deleted repo vehicle: '+(c.vehicleNo||''),_rvRole(),{id:id}); }catch(e){}
   }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
 }
-function rvExportCSV(){
+/* ---------- Export Excel (asks whether to include "Repossessed By") ---------- */
+function rvOpenExport(){
+  var n=rvFiltered().length; if(!n){ toast('No records to export','warning'); return; }
+  document.getElementById('rv-export-info').textContent=n+' vehicle'+(n>1?'s':'')+' will be exported (current filters applied).';
+  document.getElementById('rv-export-modal').style.display='flex';
+}
+function rvExportClose(){ document.getElementById('rv-export-modal').style.display='none'; }
+function rvDoExport(includeBy){
+  rvExportClose();
   var rows=rvFiltered(); if(!rows.length){ toast('No records to export','warning'); return; }
-  var head=['Repo Date','Vehicle No','Loan No','Customer','CM Name','Chassis','Engine','Bucket','Repossessed By','Status','Amt To Receive','Given To Recovery','Recovery Person','In Hand','Remarks'];
-  var q=function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
-  var out=[head.join(',')].concat(rows.map(function(c){
-    return [c.repoDate,c.vehicleNo,c.loan,c.customer,c.cm,c.chassis,c.engine,c.bucket,c.repoBy,(c.repoType==='outside'?'Left from Outside':'Repossessed'),_rvN(c.amtToReceive),_rvN(c.givenToRecovery),c.recoveryPerson,_rvInHand(c),c.remarks].map(q).join(',');
-  }));
-  downloadBlob(new Blob(['\ufeff'+out.join('\n')],{type:'text/csv'}),'repo_vehicles_'+_rvToday()+'.csv');
-  toast('Exported '+rows.length+' vehicles','success');
+  var head=['Repo Date','Vehicle No','Loan No','Customer','Chassis','Engine','Bucket'];
+  if(includeBy) head.push('Repossessed By');
+  head=head.concat(['Status','Amt To Receive','Given To Recovery','Recovery Person','In Hand','Cash Proof Uploaded','Remarks']);
+  var data=rows.map(function(c){
+    var r=[c.repoDate||'',c.vehicleNo||'',c.loan||'',c.customer||'',c.chassis||'',c.engine||'',c.bucket||''];
+    if(includeBy) r.push(c.repoBy||'');
+    return r.concat([(c.repoType==='outside'?'Left from Outside':'Repossessed'),_rvN(c.amtToReceive),_rvN(c.givenToRecovery),c.recoveryPerson||'',_rvInHand(c),(c.hasProof?'Yes':'No'),c.remarks||'']);
+  });
+  var fname='repo_vehicles_'+_rvToday();
+  if(typeof XLSX!=='undefined'){
+    var ws=XLSX.utils.aoa_to_sheet([head].concat(data));
+    ws['!cols']=head.map(function(h){ return {wch:Math.max(12,Math.min(28,h.length+4))}; });
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Repo Vehicles');
+    XLSX.writeFile(wb,fname+'.xlsx');
+  } else {
+    var q=function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+    var out=[head.map(q).join(',')].concat(data.map(function(r){ return r.map(q).join(','); }));
+    downloadBlob(new Blob(['\ufeff'+out.join('\n')],{type:'text/csv'}),fname+'.csv');
+  }
+  toast('Exported '+rows.length+' vehicles'+(includeBy?'':' (without Repossessed By)'),'success');
+  try{ addAuditLog('EXPORT','Exported '+rows.length+' repo vehicles'+(includeBy?'':' without Repossessed By'),_rvRole(),{}); }catch(e){}
+}
+
+/* ---------- Proof of cash given to recovery person: <finance>/repo_proofs/{id}/{fid} ---------- */
+function rvpPickFiles(inp){
+  var fs=Array.prototype.slice.call(inp.files||[]); if(!fs.length) return;
+  var chain=Promise.resolve();
+  fs.forEach(function(f){ chain=chain.then(function(){ return rvProcessFile(f).then(function(r){ _rvPickedProof.push(r); }).catch(function(e){ toast(f.name+': '+(e.message||'could not read'),'error'); }); }); });
+  chain.then(function(){ inp.value=''; rvpRenderPicked(); });
+}
+function rvpRenderPicked(){
+  var pv=document.getElementById('rv-proof-preview'), ex=pv.getAttribute('data-existing')||'';
+  pv.innerHTML=_rvPickedProof.map(function(f,i){ return '<span style="display:inline-flex;align-items:center;gap:4px;background:var(--bg4);border:1px solid var(--border2);border-radius:20px;padding:3px 6px 3px 10px;margin:2px 4px 2px 0"><span class="material-icons-round" style="font-size:14px;color:var(--green)">'+(f.type==='pdf'?'picture_as_pdf':'image')+'</span>'+_rvEsc((f.name||'file').slice(0,26))+'<span class="material-icons-round" style="font-size:16px;cursor:pointer" onclick="rvpRemovePicked('+i+')">close</span></span>'; }).join('')+(ex?'<div style="margin-top:4px">'+_rvEsc(ex)+'</div>':'');
+}
+function rvpRemovePicked(i){ _rvPickedProof.splice(i,1); rvpRenderPicked(); }
+function rvpLoad(id){
+  if(_rvProofCache[id]) return Promise.resolve(_rvProofCache[id]);
+  return _rtdb.ref(_fbPath('repo_proofs/'+id)).once('value').then(function(s){
+    var v=s.val()||{}; var list=Object.keys(v).sort().map(function(k){ var o=v[k]||{}; o.fid=k; return o; });
+    _rvProofCache[id]=list; return list;
+  });
+}
+function rvpSyncCount(id){
+  var n=(_rvProofCache[id]||[]).length;
+  return _rvRef.child(id).update({hasProof:n>0,proofCount:n});
+}
+function rvpOpen(id){
+  var c=_RV.find(function(x){return x.id===id;}); if(!c) return;
+  _rvProofId=id;
+  document.getElementById('rv-proofs-who').textContent=(c.vehicleNo||'')+(c.customer?' · '+c.customer:'')+' · Given ₹'+(_rvN(c.givenToRecovery)).toLocaleString('en-IN')+(c.recoveryPerson?' to '+c.recoveryPerson:'');
+  document.getElementById('rv-proofs-list').innerHTML='<div style="color:var(--text3);font-size:13px">Loading…</div>';
+  document.getElementById('rv-proofs-modal').style.display='flex';
+  rvpLoad(id).then(rvpRender).catch(function(e){ toast('Could not load — '+e.message,'error'); rvpClose(); });
+}
+function rvpClose(){ document.getElementById('rv-proofs-modal').style.display='none'; _rvProofId=null; }
+function rvpRender(){
+  var list=_rvProofCache[_rvProofId]||[], g=document.getElementById('rv-proofs-list');
+  if(!list.length){ g.innerHTML='<div style="color:var(--text3);font-size:13px">No proof attached. Click “Add more”.</div>'; return; }
+  g.innerHTML=list.map(function(f,i){
+    var thumb=f.type==='image'?'<img src="'+f.data+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--border2)">':'<span class="material-icons-round" style="color:#e74c3c">picture_as_pdf</span>';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border2);border-radius:var(--r2);margin-bottom:8px">'
+      +thumb+'<div style="flex:1;font-size:13px;word-break:break-all">'+_rvEsc(f.name||('Proof '+(i+1)))+'</div>'
+      +'<button class="top-btn" style="padding:4px 10px" onclick="rvpOpenOne('+i+')">Open</button>'
+      +'<button class="top-btn" style="padding:4px 8px;color:var(--red);border-color:rgba(231,76,60,.3)" onclick="rvpDeleteOne('+i+')"><span class="material-icons-round mi" style="font-size:16px">delete</span></button></div>';
+  }).join('');
+}
+function rvpOpenOne(i){
+  var f=(_rvProofCache[_rvProofId]||[])[i]; if(!f) return;
+  fetch(f.data).then(function(r){return r.blob();}).then(function(b){ window.open(URL.createObjectURL(b),'_blank'); });
+}
+function rvpDeleteOne(i){
+  if(_blockIfViewOnly()) return;
+  var id=_rvProofId, list=_rvProofCache[id]||[], f=list[i]; if(!f||!confirm('Delete this proof?')) return;
+  _rtdb.ref(_fbPath('repo_proofs/'+id+'/'+f.fid)).remove().then(function(){ list.splice(i,1); return rvpSyncCount(id); })
+    .then(function(){ rvpRender(); toast('Proof deleted'); }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
+}
+function rvpAddMore(){ rvpQuickAttach(_rvProofId); }
+function rvpQuickAttach(id){ if(_blockIfViewOnly()) return; _rvQuickProofId=id; var i=document.getElementById('rv-quick-proof'); i.value=''; i.click(); }
+function rvpQuickDone(inp){
+  var fs=Array.prototype.slice.call(inp.files||[]), id=_rvQuickProofId; if(!fs.length||!id) return;
+  toast('Uploading '+fs.length+' proof file(s)…','warning');
+  rvpLoad(id).then(function(list){
+    var chain=Promise.resolve(), ok=0;
+    fs.forEach(function(f,k){ chain=chain.then(function(){ return rvProcessFile(f).then(function(r){
+      var fid='p'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4);
+      return _rtdb.ref(_fbPath('repo_proofs/'+id+'/'+fid)).set({data:r.data,type:r.type,name:r.name}).then(function(){ list.push({fid:fid,data:r.data,type:r.type,name:r.name}); ok++; });
+    }).catch(function(e){ toast(f.name+': '+(e.message||'could not upload'),'error'); }); }); });
+    return chain.then(function(){ if(!ok) return; return rvpSyncCount(id).then(function(){ toast(ok+' proof file'+(ok>1?'s':'')+' attached'); if(_rvProofId===id) rvpRender(); }); });
+  }).catch(function(e){ toast(e.message||'Could not attach','error'); });
 }
 </script>
 </body>
