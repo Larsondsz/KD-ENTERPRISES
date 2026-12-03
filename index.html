@@ -3762,7 +3762,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 
   <div id="rc-list" style="margin-top:10px"></div>
 </div>
-<input type="file" id="rc-quick-file" accept="image/*,application/pdf" style="display:none" onchange="rcQuickAttachDone(this)">
+<input type="file" id="rc-quick-file" accept="image/*,application/pdf" multiple style="display:none" onchange="rcQuickAttachDone(this)">
 
 <!-- RECEIPT CASES — ADD / EDIT -->
 <div id="rc-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
@@ -3790,13 +3790,26 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <input type="month" id="rc-month-in"></div>
       <div class="action-modal-field" style="grid-column:span 2"><label>Remarks</label>
         <textarea id="rc-remarks" rows="2" placeholder="Optional note…"></textarea></div>
-      <div class="action-modal-field" style="grid-column:span 2"><label>Upload Receipt <span style="font-weight:400;color:var(--text3)">(photo / screenshot / PDF)</span></label>
-        <input type="file" id="rc-file" accept="image/*,application/pdf" onchange="rcPickFile(this)">
+      <div class="action-modal-field" style="grid-column:span 2"><label>Upload Receipts <span style="font-weight:400;color:var(--text3)">(photos / screenshots / PDFs — as many as you need)</span></label>
+        <input type="file" id="rc-file" accept="image/*,application/pdf" multiple onchange="rcPickFile(this)">
         <div id="rc-file-preview" style="margin-top:8px;font-size:12px;color:var(--text3)"></div></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px">
       <button class="top-btn accent" id="rc-save-btn" onclick="rcSave()"><span class="material-icons-round mi">save</span>Save Receipt</button>
       <button class="top-btn" onclick="rcCloseModal()"><span class="material-icons-round mi">close</span>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT CASES — VIEW / ADD / DELETE RECEIPT FILES -->
+<div id="rc-files-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3100;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:22px 26px;width:640px;max-width:95vw;max-height:90vh;overflow:auto">
+    <h3 style="margin:0 0 2px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:var(--green)">receipt_long</span>Receipts</h3>
+    <div id="rc-files-who" style="font-size:13px;color:var(--text3);margin-bottom:14px"></div>
+    <div id="rc-files-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px"></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap">
+      <button class="top-btn accent" onclick="rcFilesAddMore()"><span class="material-icons-round mi">add_photo_alternate</span>Add more receipts</button>
+      <button class="top-btn" onclick="rcFilesClose()">Close</button>
     </div>
   </div>
 </div>
@@ -17863,7 +17876,7 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
 
 <script id="rc-script">
 /* ===================== RECEIPT CASES ===================== */
-var _RC=[], _rcRef=null, _rcPath=null, _rcSel={}, _rcFile={data:null,type:'',dirty:false}, _rcImgCache={}, _rcQuickId=null, _rcImp=null;
+var _RC=[], _rcRef=null, _rcPath=null, _rcSel={}, _rcFile={list:[]}, _rcImgCache={}, _rcFilesCache={}, _rcFilesId=null, _rcQuickId=null, _rcImp=null;
 
 function _rcRole(){ return (typeof _currentUser!=='undefined' && _currentUser && _currentUser.role) || 'staff'; }
 function _rcToday(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -17881,7 +17894,7 @@ function rcEnsureListener(){
     if(document.body.classList.contains('kd-staff')) return;
     var p=_fbPath('receipt_cases'); if(p===_rcPath) return;
     if(_rcRef){ try{_rcRef.off();}catch(e){} }
-    _rcPath=p; _RC=[]; _rcSel={}; _rcImgCache={}; _rcRef=_rtdb.ref(p);
+    _rcPath=p; _RC=[]; _rcSel={}; _rcImgCache={}; _rcFilesCache={}; _rcRef=_rtdb.ref(p);
     _rcRef.on('value',function(snap){
       var v=snap.val()||{};
       _RC=Object.keys(v).map(function(k){var o=v[k]||{}; o.id=k; return o;});
@@ -17963,9 +17976,10 @@ function renderReceiptCases(){
     html+='<div class="rc-month-h"><span>'+_rcMonthLabel(k)+'</span><small>'+gp+' pending · '+(g.length-gp)+' collected · '+_rcMoney(sum(g))+'</small></div>';
     g.forEach(function(c){
       var isCol=c.status==='collected', id=_rcEsc(c.id);
-      var fileBtn=c.hasFile
-        ? '<button class="rc-file-btn" onclick="rcViewFile(\''+id+'\')"><span class="material-icons-round">'+(c.fileType==='pdf'?'picture_as_pdf':'image')+'</span>View receipt</button>'
-        : '<button class="rc-file-btn none" onclick="rcQuickAttach(\''+id+'\')" title="Attach the receipt photo / PDF"><span class="material-icons-round">upload</span>Attach</button>';
+      var fcount=c.hasFile?((c.fileCount!=null&&c.fileCount!=='')?parseInt(c.fileCount,10):1):0;
+      var fileBtn=fcount>0
+        ? '<button class="rc-file-btn" onclick="rcOpenFiles(\''+id+'\')" title="View, add or delete receipts"><span class="material-icons-round">collections</span>Receipts ('+fcount+')</button>'
+        : '<button class="rc-file-btn none" onclick="rcQuickAttach(\''+id+'\')" title="Attach receipt photos / PDFs (any number)"><span class="material-icons-round">upload</span>Attach</button>';
       html+='<div class="rc-row'+(isCol?' is-col':'')+'">'
         +'<input type="checkbox" '+(isCol?'disabled':'')+' '+(_rcSel[c.id]?'checked':'')+' onchange="rcToggleSel(\''+id+'\',this.checked)">'
         +'<div><div class="rc-name">'+_rcEsc(c.customer||'(no name)')+'</div><div class="rc-sub">'+_rcEsc(c.loan||'no loan no.')+(c.inName?' · In name: '+_rcEsc(c.inName):'')+(c.mobile?' · '+_rcEsc(c.mobile):'')+(c.emi!==''&&c.emi!=null&&c.emi!==undefined?' · EMI '+_rcMoney(c.emi):'')+(c.receiptNo?' · Rcpt '+_rcEsc(c.receiptNo):'')+'</div></div>'
@@ -18058,31 +18072,81 @@ function rcProcessFile(file){
     fr.readAsDataURL(file);
   });
 }
+/* pick files inside the Add/Edit form (any number) */
 function rcPickFile(inp){
-  var f=inp.files&&inp.files[0]; if(!f) return;
-  var pv=document.getElementById('rc-file-preview'); pv.textContent='Processing…';
-  rcProcessFile(f).then(function(r){
-    _rcFile={data:r.data,type:r.type,dirty:true};
-    pv.innerHTML=(r.type==='image'?'<img src="'+r.data+'" style="max-height:120px;border-radius:8px;border:1px solid #e2e8f0;display:block;margin-bottom:6px">':'<b>PDF attached</b> · ')+'<a href="#" onclick="rcRemoveFile();return false" style="color:#dc2626;font-weight:600">Remove</a>';
-  }).catch(function(e){ pv.textContent=''; inp.value=''; toast(e.message,'error'); });
+  var fs=Array.prototype.slice.call(inp.files||[]); if(!fs.length) return;
+  var pv=document.getElementById('rc-file-preview'); pv.textContent='Processing '+fs.length+' file(s)…';
+  var chain=Promise.resolve();
+  fs.forEach(function(f){ chain=chain.then(function(){ return rcProcessFile(f).then(function(r){ _rcFile.list.push({data:r.data,type:r.type,name:f.name}); }).catch(function(e){ toast(f.name+': '+e.message,'error'); }); }); });
+  chain.then(function(){ inp.value=''; rcRenderPicked(); });
 }
-function rcRemoveFile(){ _rcFile={data:null,type:'',dirty:true}; document.getElementById('rc-file').value=''; document.getElementById('rc-file-preview').textContent='Receipt file will be removed on save.'; }
-function rcViewFile(id){
-  function show(d){
-    if(!d){ toast('Receipt file not found','error'); return; }
-    if(d.indexOf('data:application/pdf')===0){
-      fetch(d).then(function(r){return r.blob();}).then(function(b){ window.open(URL.createObjectURL(b),'_blank'); });
-    } else showExpensePhotoGallery([d],0);
-  }
-  if(_rcImgCache[id]){ show(_rcImgCache[id]); return; }
-  toast('Loading receipt…','warning');
-  _rtdb.ref(_fbPath('receipt_imgs/'+id)).once('value').then(function(s){ var d=s.val(); if(d) _rcImgCache[id]=d; show(d); }).catch(function(e){ toast('Could not load — '+e.message,'error'); });
+function rcRenderPicked(){
+  var pv=document.getElementById('rc-file-preview');
+  pv.innerHTML=(_rcFile.list.length?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px">'+_rcFile.list.map(function(f,i){
+    return '<div style="position:relative;width:70px;height:70px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#475569">'
+      +(f.type==='image'?'<img src="'+f.data+'" style="width:100%;height:100%;object-fit:cover">':'PDF')
+      +'<span onclick="rcRemovePicked('+i+')" style="position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;width:18px;height:18px;border-radius:50%;text-align:center;line-height:18px;cursor:pointer;font-size:12px">×</span></div>';
+  }).join('')+'</div>'+_rcFile.list.length+' new file(s) will be uploaded on Save.':'')+(pv.getAttribute('data-existing')||'');
 }
+function rcRemovePicked(i){ _rcFile.list.splice(i,1); rcRenderPicked(); }
+
+/* ---- receipt files per case: legacy single file lives at receipt_imgs/{id}; extra files at receipt_files/{id}/{fid} ---- */
+function rcLoadFiles(id){
+  if(_rcFilesCache[id]) return Promise.resolve(_rcFilesCache[id]);
+  return Promise.all([_rtdb.ref(_fbPath('receipt_imgs/'+id)).once('value'),_rtdb.ref(_fbPath('receipt_files/'+id)).once('value')]).then(function(r){
+    var list=[], leg=r[0].val(), more=r[1].val()||{};
+    if(typeof leg==='string' && leg){ list.push({fid:'_legacy',data:leg,type:leg.indexOf('data:application/pdf')===0?'pdf':'image',name:'Receipt'}); }
+    Object.keys(more).sort().forEach(function(k){ var f=more[k]; if(f&&f.data) list.push({fid:k,data:f.data,type:f.type||'image',name:f.name||'Receipt'}); });
+    _rcFilesCache[id]=list; return list;
+  });
+}
+function rcSyncCount(id){
+  var n=(_rcFilesCache[id]||[]).length;
+  return _rcRef.child(id).update({hasFile:n>0,fileCount:n,fileType:n?_rcFilesCache[id][0].type:null});
+}
+function rcOpenFiles(id){
+  var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
+  _rcFilesId=id;
+  document.getElementById('rc-files-who').textContent=(c.customer||'')+(c.loan?' · '+c.loan:'');
+  document.getElementById('rc-files-grid').innerHTML='<div style="color:var(--text3);font-size:13px">Loading…</div>';
+  document.getElementById('rc-files-modal').style.display='flex';
+  rcLoadFiles(id).then(function(){ rcRenderFiles(); }).catch(function(e){ toast('Could not load — '+e.message,'error'); rcFilesClose(); });
+}
+function rcFilesClose(){ document.getElementById('rc-files-modal').style.display='none'; _rcFilesId=null; }
+function rcRenderFiles(){
+  var id=_rcFilesId, list=_rcFilesCache[id]||[], g=document.getElementById('rc-files-grid');
+  if(!list.length){ g.innerHTML='<div style="color:var(--text3);font-size:13px;grid-column:1/-1">No receipts attached yet. Click “Add more receipts”.</div>'; return; }
+  g.innerHTML=list.map(function(f,i){
+    return '<div style="position:relative;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#f8fafc;height:130px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px" onclick="rcOpenOneFile('+i+')">'
+      +(f.type==='image'?'<img src="'+f.data+'" style="width:100%;height:100%;object-fit:cover">':'<span class="material-icons-round" style="font-size:40px;color:#dc2626">picture_as_pdf</span><span style="font-size:11px;font-weight:600;color:#475569;padding:0 6px;text-align:center;word-break:break-all">'+_rcEsc((f.name||'PDF').slice(0,22))+'</span>')
+      +'<span title="Delete this receipt" onclick="event.stopPropagation();rcDeleteOneFile('+i+')" style="position:absolute;top:6px;right:6px;background:#dc2626;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center"><span class="material-icons-round" style="font-size:15px">delete</span></span></div>';
+  }).join('');
+}
+function rcOpenOneFile(i){
+  var list=_rcFilesCache[_rcFilesId]||[], f=list[i]; if(!f) return;
+  if(f.type==='pdf'){ fetch(f.data).then(function(r){return r.blob();}).then(function(b){ window.open(URL.createObjectURL(b),'_blank'); }); return; }
+  var imgs=list.filter(function(x){return x.type!=='pdf';}); showExpensePhotoGallery(imgs.map(function(x){return x.data;}), imgs.indexOf(f));
+}
+function rcDeleteOneFile(i){
+  if(_blockIfViewOnly()) return;
+  var id=_rcFilesId, list=_rcFilesCache[id]||[], f=list[i]; if(!f) return;
+  if(!confirm('Delete this receipt file?')) return;
+  var op=f.fid==='_legacy'?_rtdb.ref(_fbPath('receipt_imgs/'+id)).remove():_rtdb.ref(_fbPath('receipt_files/'+id+'/'+f.fid)).remove();
+  op.then(function(){ list.splice(i,1); return rcSyncCount(id); }).then(function(){ rcRenderFiles(); toast('Receipt deleted'); }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
+}
+function rcFilesAddMore(){ if(_blockIfViewOnly()) return; rcQuickAttach(_rcFilesId); }
+function rcViewFile(id){ rcOpenFiles(id); }
 function rcQuickAttach(id){ if(_blockIfViewOnly()) return; _rcQuickId=id; var i=document.getElementById('rc-quick-file'); i.value=''; i.click(); }
 function rcQuickAttachDone(inp){
-  var f=inp.files&&inp.files[0], id=_rcQuickId; if(!f||!id) return;
-  rcProcessFile(f).then(function(r){
-    return Promise.all([_rtdb.ref(_fbPath('receipt_imgs/'+id)).set(r.data), _rcRef.child(id).update({hasFile:true,fileType:r.type})]).then(function(){ _rcImgCache[id]=r.data; toast('Receipt attached'); });
+  var fs=Array.prototype.slice.call(inp.files||[]), id=_rcQuickId; if(!fs.length||!id) return;
+  toast('Uploading '+fs.length+' file(s)…','warning');
+  rcLoadFiles(id).then(function(list){
+    var chain=Promise.resolve(), ok=0;
+    fs.forEach(function(f,k){ chain=chain.then(function(){ return rcProcessFile(f).then(function(r){
+      var fid='f'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4);
+      return _rtdb.ref(_fbPath('receipt_files/'+id+'/'+fid)).set({data:r.data,type:r.type,name:f.name}).then(function(){ list.push({fid:fid,data:r.data,type:r.type,name:f.name}); ok++; });
+    }).catch(function(e){ toast(f.name+': '+(e.message||'could not upload'),'error'); }); }); });
+    return chain.then(function(){ if(!ok) return; return rcSyncCount(id).then(function(){ toast(ok+' receipt'+(ok>1?'s':'')+' attached'); if(_rcFilesId===id) rcRenderFiles(); }); });
   }).catch(function(e){ toast(e.message||'Could not attach','error'); });
 }
 
@@ -18109,8 +18173,10 @@ function rcOpenModal(id){
   document.getElementById('rc-month-in').value=c?(c.month||''):_rcToday().slice(0,7);
   document.getElementById('rc-remarks').value=c?(c.remarks||''):'';
   document.getElementById('rc-file').value='';
-  _rcFile={data:null,type:'',dirty:false};
-  document.getElementById('rc-file-preview').innerHTML=c&&c.hasFile?'Receipt file already attached — choose a new one to replace it, or <a href="#" onclick="rcRemoveFile();return false" style="color:#dc2626;font-weight:600">remove it</a>.':'';
+  _rcFile={list:[]};
+  var pvE=document.getElementById('rc-file-preview'), nF=c&&c.hasFile?((c.fileCount!=null&&c.fileCount!=='')?parseInt(c.fileCount,10):1):0;
+  pvE.setAttribute('data-existing', nF?'<div style="margin-top:4px">'+nF+' receipt file(s) already attached — new ones are added to them. Use <b>Receipts</b> in the list to view or delete.</div>':'');
+  rcRenderPicked();
   document.getElementById('rc-modal').style.display='flex';
   setTimeout(function(){document.getElementById(c?'rc-customer':'rc-loan').focus();},50);
 }
@@ -18127,9 +18193,11 @@ function rcSave(){
   var id=_rcV('rc-id'), isNew=!id, existing=id?_RC.find(function(x){return x.id===id;}):null;
   if(isNew) id='rc'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   var ops=[];
-  if(_rcFile.dirty){
-    if(_rcFile.data){ fields.hasFile=true; fields.fileType=_rcFile.type; ops.push(_rtdb.ref(_fbPath('receipt_imgs/'+id)).set(_rcFile.data)); _rcImgCache[id]=_rcFile.data; }
-    else { fields.hasFile=false; fields.fileType=null; ops.push(_rtdb.ref(_fbPath('receipt_imgs/'+id)).remove()); delete _rcImgCache[id]; }
+  if(_rcFile.list.length){
+    var prevN=(existing&&existing.hasFile)?((existing.fileCount!=null&&existing.fileCount!=='')?parseInt(existing.fileCount,10):1):0;
+    fields.hasFile=true; fields.fileCount=prevN+_rcFile.list.length; if(!prevN) fields.fileType=_rcFile.list[0].type;
+    _rcFile.list.forEach(function(f,k){ var fid='f'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4); ops.push(_rtdb.ref(_fbPath('receipt_files/'+id+'/'+fid)).set({data:f.data,type:f.type,name:f.name})); });
+    delete _rcFilesCache[id];
   }
   if(isNew){ fields.status='pending'; fields.createdAt=new Date().toISOString(); fields.createdBy=_rcRole(); if(fields.hasFile===undefined) fields.hasFile=false; ops.push(_rcRef.child(id).set(fields)); }
   else ops.push(_rcRef.child(id).update(fields));
@@ -18142,9 +18210,9 @@ function rcSave(){
 function rcDelete(id){
   if(_blockIfViewOnly()) return;
   var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
-  if(!confirm('Delete the receipt case for '+(c.customer||'this customer')+'? This also removes the uploaded receipt file.')) return;
-  Promise.all([_rcRef.child(id).remove(), _rtdb.ref(_fbPath('receipt_imgs/'+id)).remove()]).then(function(){
-    delete _rcImgCache[id]; delete _rcSel[id]; toast('Receipt deleted');
+  if(!confirm('Delete the receipt case for '+(c.customer||'this customer')+'? This also removes all uploaded receipt files.')) return;
+  Promise.all([_rcRef.child(id).remove(), _rtdb.ref(_fbPath('receipt_imgs/'+id)).remove(), _rtdb.ref(_fbPath('receipt_files/'+id)).remove()]).then(function(){
+    delete _rcImgCache[id]; delete _rcFilesCache[id]; delete _rcSel[id]; toast('Receipt deleted');
     try{ addAuditLog('RECEIPT','Deleted receipt case: '+(c.customer||'')+(c.loan?' ('+c.loan+')':''),_rcRole(),{id:id}); }catch(e){}
   }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
 }
@@ -18156,7 +18224,7 @@ function rcDownloadExcel(){
   rows=rows.slice().sort(function(a,b){ return (b.month||'').localeCompare(a.month||'')||(a.status==='collected'?1:0)-(b.status==='collected'?1:0)||(a.customer||'').localeCompare(b.customer||''); });
   var data=rows.map(function(c){ return {
     'Month':_rcMonthLabel(c.month),'Receipt Date':c.date||'','Customer':c.customer||'','In Name':c.inName||'','Mobile':c.mobile||'','Loan No':c.loan||'','Receipt No':c.receiptNo||'',
-    'EMI Amount':c.emi===''||c.emi==null?'':Number(c.emi),'Receipt Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Collected Amount':(c.collectedAmt===''||c.collectedAmt==null)?'':Number(c.collectedAmt),'Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
+    'EMI Amount':c.emi===''||c.emi==null?'':Number(c.emi),'Receipt Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Collected Amount':(c.collectedAmt===''||c.collectedAmt==null)?'':Number(c.collectedAmt),'Receipt Files':c.hasFile?((c.fileCount!=null&&c.fileCount!=='')?Number(c.fileCount):1):0,'Remarks':c.remarks||'' }; });
   var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:24},{wch:14},{wch:18},{wch:14},{wch:12},{wch:14},{wch:11},{wch:13},{wch:14},{wch:11},{wch:34}];
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Receipt Cases');
   XLSX.writeFile(wb,'KD_Receipt_Cases_'+_rcToday()+'.xlsx'); toast('Downloaded '+rows.length+' receipts');
