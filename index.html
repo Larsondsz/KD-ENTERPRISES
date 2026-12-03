@@ -2950,6 +2950,10 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div class="nav-item" onclick="showPage('funding-panel')">
     <span class="material-icons-round mi">account_balance_wallet</span>Funding Panel
   </div>
+  <div class="nav-item" onclick="showPage('receipt-cases')">
+    <span class="material-icons-round mi">receipt_long</span>Receipt Cases
+    <span class="nav-badge" id="rc-nav-badge">0</span>
+  </div>
   <div class="nav-section">Management</div>
   <div class="nav-item" onclick="showPage('vehicles')">
     <span class="material-icons-round mi">two_wheeler</span>Vehicles
@@ -3634,6 +3638,121 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div id="fpanel-customer-summary" style="display:none;margin:14px 0;padding:14px 18px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r)"></div>
 
   <div id="fpanel-history" style="margin-top:10px"></div>
+</div>
+
+
+<!-- ===== RECEIPT CASES (upload receipts, track whose receipt is made, mark collected / pending) ===== -->
+<div id="page-receipt-cases" class="page fp-light">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Receipt Cases</div>
+      <div class="page-sub">Upload the receipts you have made, see whose receipt it is, and mark it <b>Collected</b> when done — everything else stays <b>Pending</b>.</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="top-btn" onclick="rcDownloadExcel()" title="Download what is currently shown as Excel"><span class="material-icons-round mi">download</span>Download Excel</button>
+      <button class="top-btn" onclick="rcOpenImport()"><span class="material-icons-round mi">upload_file</span>Import Excel</button>
+      <button class="top-btn accent" onclick="rcOpenModal('')"><span class="material-icons-round mi">add</span>Add Receipt</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px">
+    <div class="stat-card" style="margin:0;cursor:pointer" onclick="rcSetStatusFilter('')" title="Show all">
+      <div class="label">Total Receipts</div>
+      <div class="value" id="rc-s-total" style="font-size:22px">0</div>
+      <div class="sub" id="rc-s-total-sub">All receipts in view</div>
+      <span class="material-icons-round icon">receipt_long</span>
+    </div>
+    <div class="stat-card" style="margin:0;border-color:rgba(46,204,113,0.35);cursor:pointer" onclick="rcSetStatusFilter('collected')" title="Show only collected">
+      <div class="label" style="color:var(--green)">Collected</div>
+      <div class="value" id="rc-s-col" style="font-size:22px;color:var(--green)">0</div>
+      <div class="sub" id="rc-s-col-sub">₹0</div>
+      <span class="material-icons-round icon" style="color:var(--green)">check_circle</span>
+    </div>
+    <div class="stat-card" style="margin:0;border-color:rgba(240,180,41,0.45);cursor:pointer" onclick="rcSetStatusFilter('pending')" title="Show only pending">
+      <div class="label" style="color:var(--gold)">Pending</div>
+      <div class="value" id="rc-s-pen" style="font-size:22px;color:var(--gold)">0</div>
+      <div class="sub" id="rc-s-pen-sub">₹0</div>
+      <span class="material-icons-round icon" style="color:var(--gold)">hourglass_empty</span>
+    </div>
+    <div class="stat-card" style="margin:0">
+      <div class="label">Collected %</div>
+      <div class="value" id="rc-s-pct" style="font-size:22px">0%</div>
+      <div class="sub">of receipts in view</div>
+      <span class="material-icons-round icon">donut_large</span>
+    </div>
+  </div>
+
+  <div class="list-controls" style="flex-wrap:wrap;gap:10px">
+    <div class="pill-input-wrap"><span class="material-icons-round mi">person_search</span>
+      <input type="text" class="pill-input" id="rc-q-name" placeholder="Search customer name…" oninput="renderReceiptCases()" style="min-width:200px"></div>
+    <div class="pill-input-wrap"><span class="material-icons-round mi">tag</span>
+      <input type="text" class="pill-input" id="rc-q-loan" placeholder="Search loan number…" oninput="renderReceiptCases()" style="min-width:180px"></div>
+    <select class="filter-select" id="rc-month" onchange="renderReceiptCases()"><option value="">All Months</option></select>
+    <select class="filter-select" id="rc-status" onchange="renderReceiptCases()">
+      <option value="">All (Pending + Collected)</option><option value="pending">Pending only</option><option value="collected">Collected only</option>
+    </select>
+    <input type="date" class="pill-date" id="rc-from" onchange="renderReceiptCases()" title="Receipt date from">
+    <input type="date" class="pill-date" id="rc-to" onchange="renderReceiptCases()" title="Receipt date to">
+    <button class="top-btn" onclick="rcClearFilters()"><span class="material-icons-round mi">filter_alt_off</span>Clear Filters</button>
+  </div>
+
+  <div id="rc-bulkbar" style="display:none;margin:12px 0;padding:10px 14px;background:#ecfdf5;border:1px solid #86efac;border-radius:10px;align-items:center;gap:12px;flex-wrap:wrap">
+    <b id="rc-bulk-count" style="color:#166534">0 selected</b>
+    <button class="top-btn accent" onclick="rcBulkCollect()"><span class="material-icons-round mi">task_alt</span>Mark Selected Collected</button>
+    <button class="top-btn" onclick="rcClearSel()">Clear selection</button>
+  </div>
+
+  <div id="rc-list" style="margin-top:10px"></div>
+</div>
+<input type="file" id="rc-quick-file" accept="image/*,application/pdf" style="display:none" onchange="rcQuickAttachDone(this)">
+
+<!-- RECEIPT CASES — ADD / EDIT -->
+<div id="rc-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:540px;max-width:95vw;max-height:92vh;overflow:auto">
+    <h3 style="margin:0 0 18px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:var(--green)">receipt_long</span><span id="rc-modal-title">Add Receipt</span></h3>
+    <input type="hidden" id="rc-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="action-modal-field"><label>Loan Number</label>
+        <input type="text" id="rc-loan" placeholder="Loan number" autocomplete="off" onchange="rcAutofillName()" onblur="rcAutofillName()"></div>
+      <div class="action-modal-field"><label>Customer Name *</label>
+        <input type="text" id="rc-customer" placeholder="Whose receipt is it?" autocomplete="off"></div>
+      <div class="action-modal-field"><label>Receipt No.</label>
+        <input type="text" id="rc-receiptno" placeholder="e.g. R-1045"></div>
+      <div class="action-modal-field"><label>Receipt Amount (₹)</label>
+        <input type="number" id="rc-amount" placeholder="0.00"></div>
+      <div class="action-modal-field"><label>Receipt Date</label>
+        <input type="date" id="rc-date" onchange="rcDateToMonth()"></div>
+      <div class="action-modal-field"><label>Month</label>
+        <input type="month" id="rc-month-in"></div>
+      <div class="action-modal-field" style="grid-column:span 2"><label>Remarks</label>
+        <textarea id="rc-remarks" rows="2" placeholder="Optional note…"></textarea></div>
+      <div class="action-modal-field" style="grid-column:span 2"><label>Upload Receipt <span style="font-weight:400;color:var(--text3)">(photo / screenshot / PDF)</span></label>
+        <input type="file" id="rc-file" accept="image/*,application/pdf" onchange="rcPickFile(this)">
+        <div id="rc-file-preview" style="margin-top:8px;font-size:12px;color:var(--text3)"></div></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="top-btn accent" id="rc-save-btn" onclick="rcSave()"><span class="material-icons-round mi">save</span>Save Receipt</button>
+      <button class="top-btn" onclick="rcCloseModal()"><span class="material-icons-round mi">close</span>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT CASES — IMPORT FROM EXCEL -->
+<div id="rc-import-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:560px;max-width:95vw;max-height:92vh;overflow:auto">
+    <h3 style="margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:var(--green)">upload_file</span>Import Receipts from Excel</h3>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">Upload a CSV / XLSX / XLS, check the column mapping, and every row is added as a <b>Pending</b> receipt case.</div>
+    <input type="file" id="rc-imp-file" accept=".xlsx,.xls,.csv" onchange="rcImportRead(this)">
+    <div id="rc-imp-map" style="display:none;margin-top:14px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="rc-imp-selects"></div>
+      <div class="action-modal-field" style="margin-top:12px"><label>Month for rows without a valid date</label><input type="month" id="rc-imp-month"></div>
+      <div id="rc-imp-info" style="margin-top:10px;font-size:12px;color:var(--text3)"></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="top-btn accent" id="rc-imp-go" onclick="rcImportConfirm()" disabled><span class="material-icons-round mi">done_all</span>Import</button>
+      <button class="top-btn" onclick="rcCloseImport()"><span class="material-icons-round mi">close</span>Cancel</button>
+    </div>
+  </div>
 </div>
 
 <!-- FUNDING PANEL — DOWNLOAD EXCEL (month-wise Pending / Received) -->
@@ -10213,6 +10332,7 @@ function showPage(name){
   if(name==='audit-log') { if(typeof renderAuditLog==='function') renderAuditLog(); }
   if(name==='attendance') { if(typeof renderAttendancePage==='function') renderAttendancePage(); }
   if(name==='funding-panel') { if(typeof renderFundingPanel==='function') renderFundingPanel(); }
+  if(name==='receipt-cases') { if(typeof renderReceiptCases==='function') renderReceiptCases(); }
   if(name==='cibil') { if(typeof refreshCibilStats==='function') refreshCibilStats(); }
   if(name==='excel-report') { if(typeof _xrLoadFromFirebase==='function') _xrLoadFromFirebase(); }
 }
@@ -17578,5 +17698,392 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
   .kd-mark,.kd-mark::after{animation:none!important}
 }
 </style>
+
+<style id="rc-style">
+#page-receipt-cases.fp-light{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:26px 30px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.rc-month-h{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;margin-top:14px;border-bottom:2px solid #cbd5e1;background:linear-gradient(90deg,rgba(21,128,61,.07),transparent);border-radius:8px 8px 0 0;font-weight:700;color:#0f172a}
+.rc-month-h small{font-weight:600;color:#475569}
+.rc-row{display:grid;grid-template-columns:26px minmax(160px,1.7fr) 100px 110px minmax(90px,1fr) 150px auto;gap:12px;align-items:center;padding:11px 12px;border-bottom:1px solid #e2e8f0;border-radius:8px;transition:background .15s}
+.rc-row:hover{background:#f8fafc}
+.rc-row.is-col{background:#f0fdf4}
+.rc-name{font-weight:700;color:#0f172a;font-size:14px}
+.rc-sub{font-size:11px;color:#475569;font-family:'JetBrains Mono',monospace}
+.rc-amt{font-weight:700;color:#0f172a;text-align:right}
+.rc-date{font-size:12px;color:#334155}
+.rc-rem{font-size:12px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.3px;white-space:nowrap}
+.rc-chip.pen{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.rc-chip.col{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.rc-chip .material-icons-round{font-size:14px}
+.rc-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.rc-btn-collect{background:#15803d;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-family:inherit}
+.rc-btn-collect:hover{background:#166534}
+.rc-btn-undo{background:#fff;color:#92400e;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
+.rc-file-btn{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#2563eb;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:5px 9px;cursor:pointer;font-family:inherit}
+.rc-file-btn.none{color:#64748b;background:#f1f5f9;border-color:#e2e8f0}
+.rc-file-btn .material-icons-round{font-size:16px}
+.rc-empty{padding:46px 10px;text-align:center;color:#64748b}
+.rc-empty .material-icons-round{font-size:44px;color:#cbd5e1;display:block;margin:0 auto 8px}
+@media(max-width:820px){
+  #page-receipt-cases.fp-light{padding:16px 14px}
+  .rc-row{grid-template-columns:24px 1fr auto;grid-auto-flow:row}
+  .rc-row>.rc-c-date,.rc-row>.rc-c-rem{grid-column:2/4}
+  .rc-row>.rc-c-amt{grid-column:3;grid-row:1;text-align:right}
+  .rc-row>.rc-c-file,.rc-row>.rc-c-chip{grid-column:2/4}
+  .rc-row>.rc-actions{grid-column:1/4;justify-content:flex-start}
+}
+</style>
+
+<script id="rc-script">
+/* ===================== RECEIPT CASES ===================== */
+var _RC=[], _rcRef=null, _rcPath=null, _rcSel={}, _rcFile={data:null,type:'',dirty:false}, _rcImgCache={}, _rcQuickId=null, _rcImp=null;
+
+function _rcRole(){ return (typeof _currentUser!=='undefined' && _currentUser && _currentUser.role) || 'staff'; }
+function _rcToday(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _rcV(id){ var e=document.getElementById(id); return e?(e.value||'').trim():''; }
+function _rcMonthLabel(m){ if(!m) return 'No month'; return new Date(m+'-01T00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}); }
+function _rcDateLabel(d){ if(!d) return '—'; var x=new Date(d+'T00:00'); return isNaN(x)?d:x.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
+function _rcEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function _rcMoney(n){ return '₹'+(parseFloat(n)||0).toLocaleString('en-IN',{maximumFractionDigits:0}); }
+function _rcActive(){ var p=document.getElementById('page-receipt-cases'); return p && p.classList.contains('active'); }
+
+/* live sync — one node per finance company: <finance>/receipt_cases/{id}  (photos live in <finance>/receipt_imgs/{id}) */
+function rcEnsureListener(){
+  try{
+    if(typeof _rtdb==='undefined' || !_rtdb || !window.ACTIVE_DB) return;
+    if(document.body.classList.contains('kd-staff')) return;
+    var p=_fbPath('receipt_cases'); if(p===_rcPath) return;
+    if(_rcRef){ try{_rcRef.off();}catch(e){} }
+    _rcPath=p; _RC=[]; _rcSel={}; _rcImgCache={}; _rcRef=_rtdb.ref(p);
+    _rcRef.on('value',function(snap){
+      var v=snap.val()||{};
+      _RC=Object.keys(v).map(function(k){var o=v[k]||{}; o.id=k; return o;});
+      rcRenderBadge(); if(_rcActive()) renderReceiptCases();
+    },function(err){ console.error('receipt_cases sync',err); });
+    rcRenderBadge(); if(_rcActive()) renderReceiptCases();
+  }catch(e){ console.error(e); }
+}
+setInterval(rcEnsureListener,1500);
+
+function rcRenderBadge(){
+  var b=document.getElementById('rc-nav-badge'); if(!b) return;
+  b.textContent=_RC.filter(function(c){return (c.status||'pending')==='pending';}).length;
+}
+
+function rcFiltered(ignoreStatus){
+  var q=_rcV('rc-q-name').toLowerCase(), ql=_rcV('rc-q-loan').toLowerCase().replace(/\s+/g,'');
+  var m=_rcV('rc-month'), st=_rcV('rc-status'), df=_rcV('rc-from'), dt=_rcV('rc-to');
+  return _RC.filter(function(c){
+    if(q && (c.customer||'').toLowerCase().indexOf(q)<0) return false;
+    if(ql && (c.loan||'').toLowerCase().replace(/\s+/g,'').indexOf(ql)<0) return false;
+    if(m && c.month!==m) return false;
+    if(df && (c.date||'')<df) return false;
+    if(dt && (c.date||'')>dt) return false;
+    if(!ignoreStatus && st && (c.status||'pending')!==st) return false;
+    return true;
+  });
+}
+
+function renderReceiptCases(){
+  var host=document.getElementById('rc-list'); if(!host) return;
+  rcEnsureListener();
+  /* month dropdown */
+  var sel=document.getElementById('rc-month');
+  var months=[]; _RC.forEach(function(c){ if(c.month && months.indexOf(c.month)<0) months.push(c.month); });
+  months.sort().reverse();
+  var opts='<option value="">All Months</option>'+months.map(function(m){return '<option value="'+m+'">'+_rcMonthLabel(m)+'</option>';}).join('');
+  if(sel && sel.innerHTML!==opts){ var cur=sel.value; sel.innerHTML=opts; sel.value=cur; }
+
+  /* stats — scoped by every filter except status so the cards always show the split */
+  var scope=rcFiltered(true);
+  var col=scope.filter(function(c){return c.status==='collected';}), pen=scope.filter(function(c){return c.status!=='collected';});
+  var sum=function(a){return a.reduce(function(s,c){return s+(parseFloat(c.amount)||0);},0);};
+  document.getElementById('rc-s-total').textContent=scope.length;
+  document.getElementById('rc-s-col').textContent=col.length;
+  document.getElementById('rc-s-col-sub').textContent=_rcMoney(sum(col))+' collected';
+  document.getElementById('rc-s-pen').textContent=pen.length;
+  document.getElementById('rc-s-pen-sub').textContent=_rcMoney(sum(pen))+' still pending';
+  document.getElementById('rc-s-pct').textContent=scope.length?Math.round(col.length*100/scope.length)+'%':'0%';
+  rcRenderBadge();
+
+  var rows=rcFiltered(false);
+  if(!window.ACTIVE_DB){ host.innerHTML='<div class="rc-empty"><span class="material-icons-round">domain</span>Select a finance company first.</div>'; return; }
+  if(!rows.length){
+    host.innerHTML='<div class="rc-empty"><span class="material-icons-round">receipt_long</span>'+(_RC.length?'No receipts match these filters.':'No receipts yet — click <b>Add Receipt</b> or <b>Import Excel</b> to start.')+'</div>';
+    rcUpdateBulk(); return;
+  }
+  var groups={}; rows.forEach(function(c){ var k=c.month||''; (groups[k]=groups[k]||[]).push(c); });
+  var keys=Object.keys(groups).sort().reverse(), html='';
+  keys.forEach(function(k){
+    var g=groups[k];
+    g.sort(function(a,b){
+      var pa=a.status==='collected'?1:0, pb=b.status==='collected'?1:0; if(pa!==pb) return pa-pb;
+      if((a.date||'')!==(b.date||'')) return (b.date||'').localeCompare(a.date||'');
+      return (a.customer||'').localeCompare(b.customer||'');
+    });
+    var gp=g.filter(function(c){return c.status!=='collected';}).length;
+    html+='<div class="rc-month-h"><span>'+_rcMonthLabel(k)+'</span><small>'+gp+' pending · '+(g.length-gp)+' collected · '+_rcMoney(sum(g))+'</small></div>';
+    g.forEach(function(c){
+      var isCol=c.status==='collected', id=_rcEsc(c.id);
+      var fileBtn=c.hasFile
+        ? '<button class="rc-file-btn" onclick="rcViewFile(\''+id+'\')"><span class="material-icons-round">'+(c.fileType==='pdf'?'picture_as_pdf':'image')+'</span>View receipt</button>'
+        : '<button class="rc-file-btn none" onclick="rcQuickAttach(\''+id+'\')" title="Attach the receipt photo / PDF"><span class="material-icons-round">upload</span>Attach</button>';
+      html+='<div class="rc-row'+(isCol?' is-col':'')+'">'
+        +'<input type="checkbox" '+(isCol?'disabled':'')+' '+(_rcSel[c.id]?'checked':'')+' onchange="rcToggleSel(\''+id+'\',this.checked)">'
+        +'<div><div class="rc-name">'+_rcEsc(c.customer||'(no name)')+'</div><div class="rc-sub">'+_rcEsc(c.loan||'no loan no.')+(c.receiptNo?' · Rcpt '+_rcEsc(c.receiptNo):'')+'</div></div>'
+        +'<div class="rc-amt rc-c-amt">'+(c.amount!==''&&c.amount!=null?_rcMoney(c.amount):'—')+'</div>'
+        +'<div class="rc-date rc-c-date">'+_rcDateLabel(c.date)+'</div>'
+        +'<div class="rc-rem rc-c-rem" title="'+_rcEsc(c.remarks||'')+'">'+_rcEsc(c.remarks||'')+'</div>'
+        +'<div class="rc-c-file" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+fileBtn+'<span class="rc-c-chip rc-chip '+(isCol?'col':'pen')+'"><span class="material-icons-round">'+(isCol?'check_circle':'hourglass_empty')+'</span>'+(isCol?'Collected'+(c.collectedOn?' · '+_rcDateLabel(c.collectedOn):''):'Pending')+'</span></div>'
+        +'<div class="rc-actions">'
+          +(isCol?'<button class="rc-btn-undo" onclick="rcSetStatus([\''+id+'\'],\'pending\')">Mark Pending</button>'
+                 :'<button class="rc-btn-collect" onclick="rcSetStatus([\''+id+'\'],\'collected\')"><span class="material-icons-round" style="font-size:16px">task_alt</span>Mark Collected</button>')
+          +'<span class="fp-icon-btn" title="Edit" onclick="rcOpenModal(\''+id+'\')"><span class="material-icons-round" style="font-size:15px">edit</span></span>'
+          +'<span class="fp-icon-btn fp-icon-del" title="Delete" onclick="rcDelete(\''+id+'\')"><span class="material-icons-round" style="font-size:15px">delete</span></span>'
+        +'</div></div>';
+    });
+  });
+  host.innerHTML=html; rcUpdateBulk();
+}
+
+function rcClearFilters(){ ['rc-q-name','rc-q-loan','rc-month','rc-status','rc-from','rc-to'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderReceiptCases(); }
+function rcSetStatusFilter(s){ var e=document.getElementById('rc-status'); if(e) e.value=s; renderReceiptCases(); }
+
+/* selection + bulk */
+function rcToggleSel(id,on){ if(on) _rcSel[id]=true; else delete _rcSel[id]; rcUpdateBulk(); }
+function rcClearSel(){ _rcSel={}; renderReceiptCases(); }
+function rcUpdateBulk(){
+  var n=Object.keys(_rcSel).filter(function(id){return _RC.some(function(c){return c.id===id && c.status!=='collected';});}).length;
+  var bar=document.getElementById('rc-bulkbar'); if(!bar) return;
+  bar.style.display=n?'flex':'none'; document.getElementById('rc-bulk-count').textContent=n+' selected';
+}
+function rcBulkCollect(){ var ids=Object.keys(_rcSel); if(!ids.length) return; rcSetStatus(ids,'collected'); _rcSel={}; }
+
+/* mark collected / pending */
+function rcSetStatus(ids,status){
+  if(_blockIfViewOnly()) return;
+  if(!_rcRef){ toast('Select a finance company first','error'); return; }
+  var upd={}, today=_rcToday(), who=_rcRole(), n=0;
+  ids.forEach(function(id){
+    var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
+    if(status==='collected'){ if(c.status==='collected') return; upd[id+'/status']='collected'; upd[id+'/collectedOn']=today; upd[id+'/collectedBy']=who; }
+    else { upd[id+'/status']='pending'; upd[id+'/collectedOn']=null; upd[id+'/collectedBy']=null; }
+    n++;
+  });
+  if(!n) return;
+  _rcRef.update(upd).then(function(){
+    toast(n+(status==='collected'?' receipt'+(n>1?'s':'')+' marked Collected':' receipt'+(n>1?'s':'')+' moved back to Pending'));
+    try{ addAuditLog('RECEIPT',(status==='collected'?'Marked collected: ':'Moved to pending: ')+n+' receipt case(s)',who,{ids:ids}); }catch(e){}
+  }).catch(function(e){ toast('Could not save — '+e.message,'error'); });
+}
+
+/* attachments */
+function rcProcessFile(file){
+  return new Promise(function(res,rej){
+    var isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name);
+    var fr=new FileReader(); fr.onerror=function(){rej(new Error('Could not read file'));};
+    fr.onload=function(){
+      if(isPdf){ if(fr.result.length>700000){ rej(new Error('PDF is too large (max ~500 KB). Upload a photo/screenshot instead.')); return; } res({data:fr.result,type:'pdf'}); return; }
+      var im=new Image(); im.onerror=function(){rej(new Error('Not a valid image'));};
+      im.onload=function(){
+        var M=1400,w=im.width,h=im.height,k=Math.min(1,M/Math.max(w,h)); w=Math.round(w*k); h=Math.round(h*k);
+        var cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(im,0,0,w,h);
+        var q=0.72, d=cv.toDataURL('image/jpeg',q);
+        while(d.length>700000 && q>0.3){ q-=0.1; d=cv.toDataURL('image/jpeg',q); }
+        res({data:d,type:'image'});
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function rcPickFile(inp){
+  var f=inp.files&&inp.files[0]; if(!f) return;
+  var pv=document.getElementById('rc-file-preview'); pv.textContent='Processing…';
+  rcProcessFile(f).then(function(r){
+    _rcFile={data:r.data,type:r.type,dirty:true};
+    pv.innerHTML=(r.type==='image'?'<img src="'+r.data+'" style="max-height:120px;border-radius:8px;border:1px solid #e2e8f0;display:block;margin-bottom:6px">':'<b>PDF attached</b> · ')+'<a href="#" onclick="rcRemoveFile();return false" style="color:#dc2626;font-weight:600">Remove</a>';
+  }).catch(function(e){ pv.textContent=''; inp.value=''; toast(e.message,'error'); });
+}
+function rcRemoveFile(){ _rcFile={data:null,type:'',dirty:true}; document.getElementById('rc-file').value=''; document.getElementById('rc-file-preview').textContent='Receipt file will be removed on save.'; }
+function rcViewFile(id){
+  function show(d){
+    if(!d){ toast('Receipt file not found','error'); return; }
+    if(d.indexOf('data:application/pdf')===0){
+      fetch(d).then(function(r){return r.blob();}).then(function(b){ window.open(URL.createObjectURL(b),'_blank'); });
+    } else showExpensePhotoGallery([d],0);
+  }
+  if(_rcImgCache[id]){ show(_rcImgCache[id]); return; }
+  toast('Loading receipt…','warning');
+  _rtdb.ref(_fbPath('receipt_imgs/'+id)).once('value').then(function(s){ var d=s.val(); if(d) _rcImgCache[id]=d; show(d); }).catch(function(e){ toast('Could not load — '+e.message,'error'); });
+}
+function rcQuickAttach(id){ if(_blockIfViewOnly()) return; _rcQuickId=id; var i=document.getElementById('rc-quick-file'); i.value=''; i.click(); }
+function rcQuickAttachDone(inp){
+  var f=inp.files&&inp.files[0], id=_rcQuickId; if(!f||!id) return;
+  rcProcessFile(f).then(function(r){
+    return Promise.all([_rtdb.ref(_fbPath('receipt_imgs/'+id)).set(r.data), _rcRef.child(id).update({hasFile:true,fileType:r.type})]).then(function(){ _rcImgCache[id]=r.data; toast('Receipt attached'); });
+  }).catch(function(e){ toast(e.message||'Could not attach','error'); });
+}
+
+/* add / edit */
+function rcDateToMonth(){ var d=_rcV('rc-date'); if(d) document.getElementById('rc-month-in').value=d.slice(0,7); }
+function rcAutofillName(){
+  var loan=_rcV('rc-loan'), nm=document.getElementById('rc-customer'); if(!loan||nm.value.trim()) return;
+  try{ var n=getFundingCustomerName(loan); if(n) nm.value=n; }catch(e){}
+}
+function rcOpenModal(id){
+  if(_blockIfViewOnly()) return;
+  if(!window.ACTIVE_DB){ toast('Select a finance company first','error'); return; }
+  var c=id?_RC.find(function(x){return x.id===id;}):null;
+  document.getElementById('rc-id').value=c?c.id:'';
+  document.getElementById('rc-modal-title').textContent=c?'Edit Receipt':'Add Receipt';
+  document.getElementById('rc-loan').value=c?(c.loan||''):'';
+  document.getElementById('rc-customer').value=c?(c.customer||''):'';
+  document.getElementById('rc-receiptno').value=c?(c.receiptNo||''):'';
+  document.getElementById('rc-amount').value=c&&c.amount!==''&&c.amount!=null?c.amount:'';
+  document.getElementById('rc-date').value=c?(c.date||''):_rcToday();
+  document.getElementById('rc-month-in').value=c?(c.month||''):_rcToday().slice(0,7);
+  document.getElementById('rc-remarks').value=c?(c.remarks||''):'';
+  document.getElementById('rc-file').value='';
+  _rcFile={data:null,type:'',dirty:false};
+  document.getElementById('rc-file-preview').innerHTML=c&&c.hasFile?'Receipt file already attached — choose a new one to replace it, or <a href="#" onclick="rcRemoveFile();return false" style="color:#dc2626;font-weight:600">remove it</a>.':'';
+  document.getElementById('rc-modal').style.display='flex';
+  setTimeout(function(){document.getElementById(c?'rc-customer':'rc-loan').focus();},50);
+}
+function rcCloseModal(){ document.getElementById('rc-modal').style.display='none'; }
+function rcSave(){
+  if(_blockIfViewOnly()) return;
+  if(!_rcRef){ toast('Select a finance company first','error'); return; }
+  var customer=_rcV('rc-customer'), loan=_rcV('rc-loan');
+  if(!customer){ toast('Enter the customer name (whose receipt it is)','warning'); return; }
+  var date=_rcV('rc-date'), month=_rcV('rc-month-in')||(date?date.slice(0,7):_rcToday().slice(0,7));
+  var amt=_rcV('rc-amount');
+  var fields={ loan:loan, customer:customer, receiptNo:_rcV('rc-receiptno'), amount:amt===''?'':(parseFloat(amt)||0), date:date, month:month, remarks:_rcV('rc-remarks') };
+  var id=_rcV('rc-id'), isNew=!id, existing=id?_RC.find(function(x){return x.id===id;}):null;
+  if(isNew) id='rc'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  var ops=[];
+  if(_rcFile.dirty){
+    if(_rcFile.data){ fields.hasFile=true; fields.fileType=_rcFile.type; ops.push(_rtdb.ref(_fbPath('receipt_imgs/'+id)).set(_rcFile.data)); _rcImgCache[id]=_rcFile.data; }
+    else { fields.hasFile=false; fields.fileType=null; ops.push(_rtdb.ref(_fbPath('receipt_imgs/'+id)).remove()); delete _rcImgCache[id]; }
+  }
+  if(isNew){ fields.status='pending'; fields.createdAt=new Date().toISOString(); fields.createdBy=_rcRole(); if(fields.hasFile===undefined) fields.hasFile=false; ops.push(_rcRef.child(id).set(fields)); }
+  else ops.push(_rcRef.child(id).update(fields));
+  var btn=document.getElementById('rc-save-btn'); btn.disabled=true;
+  Promise.all(ops).then(function(){
+    rcCloseModal(); toast(isNew?'Receipt added — Pending':'Receipt updated');
+    try{ addAuditLog('RECEIPT',(isNew?'Added':'Edited')+' receipt case: '+customer+(loan?' ('+loan+')':''),_rcRole(),{id:id}); }catch(e){}
+  }).catch(function(e){ toast('Could not save — '+e.message,'error'); }).then(function(){ btn.disabled=false; });
+}
+function rcDelete(id){
+  if(_blockIfViewOnly()) return;
+  var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
+  if(!confirm('Delete the receipt case for '+(c.customer||'this customer')+'? This also removes the uploaded receipt file.')) return;
+  Promise.all([_rcRef.child(id).remove(), _rtdb.ref(_fbPath('receipt_imgs/'+id)).remove()]).then(function(){
+    delete _rcImgCache[id]; delete _rcSel[id]; toast('Receipt deleted');
+    try{ addAuditLog('RECEIPT','Deleted receipt case: '+(c.customer||'')+(c.loan?' ('+c.loan+')':''),_rcRole(),{id:id}); }catch(e){}
+  }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
+}
+
+/* Excel download (what is currently shown) */
+function rcDownloadExcel(){
+  var rows=rcFiltered(false); if(!rows.length){ toast('Nothing to download','warning'); return; }
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded yet — check internet','error'); return; }
+  rows=rows.slice().sort(function(a,b){ return (b.month||'').localeCompare(a.month||'')||(a.status==='collected'?1:0)-(b.status==='collected'?1:0)||(a.customer||'').localeCompare(b.customer||''); });
+  var data=rows.map(function(c){ return {
+    'Month':_rcMonthLabel(c.month),'Receipt Date':c.date||'','Customer':c.customer||'','Loan No':c.loan||'','Receipt No':c.receiptNo||'',
+    'Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
+  var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:18},{wch:14},{wch:12},{wch:11},{wch:13},{wch:11},{wch:34}];
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Receipt Cases');
+  XLSX.writeFile(wb,'KD_Receipt_Cases_'+_rcToday()+'.xlsx'); toast('Downloaded '+rows.length+' receipts');
+}
+
+/* Excel import */
+var _RC_FIELDS=[['loan','Loan Number',/loan|account|a\/c|contract/i],['customer','Customer Name',/customer|name|party|borrower/i],['receiptNo','Receipt No.',/receipt|rcpt|voucher|ref/i],['amount','Amount',/amount|amt|₹|rs\b|value/i],['date','Receipt Date',/date|dt\b/i],['remarks','Remarks',/remark|note|comment/i]];
+function rcOpenImport(){
+  if(_blockIfViewOnly()) return;
+  if(!window.ACTIVE_DB){ toast('Select a finance company first','error'); return; }
+  _rcImp=null; document.getElementById('rc-imp-file').value=''; document.getElementById('rc-imp-map').style.display='none';
+  document.getElementById('rc-imp-go').disabled=true; document.getElementById('rc-imp-month').value=_rcToday().slice(0,7);
+  document.getElementById('rc-import-modal').style.display='flex';
+}
+function rcCloseImport(){ document.getElementById('rc-import-modal').style.display='none'; }
+function _rcParseCsv(t){
+  var rows=[],r=[],c='',q=false;
+  for(var i=0;i<t.length;i++){ var ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){c+='"';i++;} else q=false; } else c+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ r.push(c); c=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; r.push(c); c=''; rows.push(r); r=[]; }
+    else c+=ch; }
+  if(c!==''||r.length){ r.push(c); rows.push(r); }
+  return rows;
+}
+function rcImportRead(inp){
+  var f=inp.files&&inp.files[0]; if(!f) return;
+  var isCsv=/\.csv$/i.test(f.name);
+  if(typeof XLSX==='undefined' && !isCsv){ toast('Excel library not loaded — check internet, or save the file as CSV','error'); return; }
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var all;
+      if(typeof XLSX==='undefined'){ all=_rcParseCsv(new TextDecoder('utf-8').decode(fr.result)); }
+      else { var wb=XLSX.read(fr.result,{type:'array',cellDates:false}); var ws=wb.Sheets[wb.SheetNames[0]];
+        all=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}); }
+      var hi=all.findIndex(function(r){return r.filter(function(x){return String(x).trim()!=='';}).length>=2;});
+      if(hi<0){ toast('No data found in the file','error'); return; }
+      var heads=all[hi].map(function(h,i){return String(h).trim()||('Column '+(i+1));});
+      _rcImp={heads:heads,rows:all.slice(hi+1).filter(function(r){return r.some(function(x){return String(x).trim()!=='';});})};
+      var used={}, html='';
+      _RC_FIELDS.forEach(function(fd){
+        var guess=heads.findIndex(function(h,i){return !used[i] && fd[2].test(h);}); if(guess>=0) used[guess]=true;
+        html+='<div class="action-modal-field"><label>'+fd[1]+'</label><select id="rc-map-'+fd[0]+'" class="filter-select" style="width:100%" onchange="rcImpInfo()"><option value="-1">(none)</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(i===guess?' selected':'')+'>'+_rcEsc(h)+'</option>';}).join('')+'</select></div>';
+      });
+      document.getElementById('rc-imp-selects').innerHTML=html; document.getElementById('rc-imp-map').style.display='block'; rcImpInfo();
+    }catch(e){ toast('Could not read file — '+e.message,'error'); }
+  };
+  fr.readAsArrayBuffer(f);
+}
+function _rcParseDate(v){
+  if(v===''||v==null) return '';
+  if(typeof v==='number' && v>20000){ var d=new Date(Math.round((v-25569)*86400000)); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
+  var s=String(v).trim(), m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if(m){ var y=+m[3]; if(y<100) y+=2000; return y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0'); }
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[1]+'-'+m[2]+'-'+m[3];
+  var t=Date.parse(s); if(!isNaN(t)){ var x=new Date(t); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }
+  return '';
+}
+function _rcImpBuild(){
+  var idx={}; _RC_FIELDS.forEach(function(fd){ idx[fd[0]]=parseInt(document.getElementById('rc-map-'+fd[0]).value,10); });
+  var fbMonth=_rcV('rc-imp-month')||_rcToday().slice(0,7), out=[], skipped=0, dup=0;
+  var seen={}; _RC.forEach(function(c){ seen[(c.loan||'').toLowerCase()+'|'+(c.receiptNo||'').toLowerCase()+'|'+(c.amount||'')+'|'+(c.customer||'').toLowerCase()]=1; });
+  _rcImp.rows.forEach(function(r){
+    var g=function(k){ return idx[k]>=0?r[idx[k]]:''; };
+    var loan=String(g('loan')).trim(), cust=String(g('customer')).trim();
+    if(!cust && loan){ try{ cust=getFundingCustomerName(loan)||''; }catch(e){} }
+    if(!cust && !loan){ skipped++; return; }
+    var amt=g('amount'); amt=amt===''?'':(parseFloat(String(amt).replace(/[₹,\s]/g,''))||0);
+    var date=_rcParseDate(g('date')), rec={loan:loan,customer:cust||loan,receiptNo:String(g('receiptNo')).trim(),amount:amt,date:date,month:date?date.slice(0,7):fbMonth,remarks:String(g('remarks')).trim()};
+    var key=rec.loan.toLowerCase()+'|'+rec.receiptNo.toLowerCase()+'|'+(rec.amount||'')+'|'+rec.customer.toLowerCase();
+    if(seen[key]){ dup++; return; } seen[key]=1; out.push(rec);
+  });
+  return {out:out,skipped:skipped,dup:dup};
+}
+function rcImpInfo(){
+  if(!_rcImp) return; var b=_rcImpBuild();
+  document.getElementById('rc-imp-info').innerHTML='<b style="color:#166534">'+b.out.length+'</b> receipts will be added as Pending'+(b.dup?' · '+b.dup+' duplicates skipped':'')+(b.skipped?' · '+b.skipped+' rows without a name/loan skipped':'')+'.';
+  document.getElementById('rc-imp-go').disabled=!b.out.length;
+}
+function rcImportConfirm(){
+  if(_blockIfViewOnly()||!_rcImp||!_rcRef) return;
+  var b=_rcImpBuild(); if(!b.out.length) return;
+  var upd={}, now=new Date().toISOString(), who=_rcRole(), base=Date.now();
+  b.out.forEach(function(r,i){ var id='rc'+(base+i).toString(36)+Math.random().toString(36).slice(2,4); r.status='pending'; r.hasFile=false; r.createdAt=now; r.createdBy=who; r.imported=true; upd[id]=r; });
+  document.getElementById('rc-imp-go').disabled=true;
+  _rcRef.update(upd).then(function(){
+    rcCloseImport(); toast('Imported '+b.out.length+' receipt cases — all Pending');
+    try{ addAuditLog('RECEIPT','Imported '+b.out.length+' receipt cases from Excel',who,{count:b.out.length}); }catch(e){}
+  }).catch(function(e){ toast('Import failed — '+e.message,'error'); document.getElementById('rc-imp-go').disabled=false; });
+}
+</script>
 </body>
 </html>
