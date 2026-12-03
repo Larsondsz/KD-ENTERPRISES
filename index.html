@@ -3691,6 +3691,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <select class="filter-select" id="rc-status" onchange="renderReceiptCases()">
       <option value="">All (Pending + Collected)</option><option value="pending">Pending only</option><option value="collected">Collected only</option>
     </select>
+    <select class="filter-select" id="rc-inname-f" onchange="renderReceiptCases()" title="Filter by In Name"><option value="">All Names (In Name)</option></select>
     <input type="date" class="pill-date" id="rc-from" onchange="renderReceiptCases()" title="Receipt date from">
     <input type="date" class="pill-date" id="rc-to" onchange="renderReceiptCases()" title="Receipt date to">
     <button class="top-btn" onclick="rcClearFilters()"><span class="material-icons-round mi">filter_alt_off</span>Clear Filters</button>
@@ -17781,8 +17782,9 @@ function rcRenderBadge(){
 
 function rcFiltered(ignoreStatus){
   var q=_rcV('rc-q-name').toLowerCase(), ql=_rcV('rc-q-loan').toLowerCase().replace(/\s+/g,'');
-  var m=_rcV('rc-month'), st=_rcV('rc-status'), df=_rcV('rc-from'), dt=_rcV('rc-to');
+  var m=_rcV('rc-month'), st=_rcV('rc-status'), df=_rcV('rc-from'), dt=_rcV('rc-to'), inf=_rcV('rc-inname-f');
   return _RC.filter(function(c){
+    if(inf){ var ik=(c.inName||'').trim().toLowerCase(); if(inf==='__blank__'){ if(ik) return false; } else if(ik!==inf) return false; }
     if(q && ((c.customer||'')+' '+(c.inName||'')+' '+(c.mobile||'')).toLowerCase().indexOf(q)<0) return false;
     if(ql && (c.loan||'').toLowerCase().replace(/\s+/g,'').indexOf(ql)<0) return false;
     if(m && c.month!==m) return false;
@@ -17802,6 +17804,15 @@ function renderReceiptCases(){
   months.sort().reverse();
   var opts='<option value="">All Months</option>'+months.map(function(m){return '<option value="'+m+'">'+_rcMonthLabel(m)+'</option>';}).join('');
   if(sel && sel.innerHTML!==opts){ var cur=sel.value; sel.innerHTML=opts; sel.value=cur; }
+  /* In Name dropdown — every distinct In Name in the receipts (case-insensitive), plus "no In Name" */
+  var isel=document.getElementById('rc-inname-f');
+  if(isel){
+    var names={}, hasBlank=false;
+    _RC.forEach(function(c){ var n=(c.inName||'').trim(); if(!n){ hasBlank=true; return; } var k=n.toLowerCase(); if(!names[k]) names[k]=n; });
+    var nk=Object.keys(names).sort();
+    var iopts='<option value="">All Names (In Name)</option>'+nk.map(function(k){return '<option value="'+_rcEsc(k)+'">'+_rcEsc(names[k])+'</option>';}).join('')+(hasBlank?'<option value="__blank__">(No In Name)</option>':'');
+    if(isel.innerHTML!==iopts){ var icur=isel.value; isel.innerHTML=iopts; isel.value=icur; }
+  }
 
   /* stats — scoped by every filter except status so the cards always show the split */
   var scope=rcFiltered(true);
@@ -17855,7 +17866,7 @@ function renderReceiptCases(){
   host.innerHTML=html; rcUpdateBulk();
 }
 
-function rcClearFilters(){ ['rc-q-name','rc-q-loan','rc-month','rc-status','rc-from','rc-to'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderReceiptCases(); }
+function rcClearFilters(){ ['rc-q-name','rc-q-loan','rc-month','rc-status','rc-inname-f','rc-from','rc-to'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderReceiptCases(); }
 function rcSetStatusFilter(s){ var e=document.getElementById('rc-status'); if(e) e.value=s; renderReceiptCases(); }
 
 /* selection + bulk */
