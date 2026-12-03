@@ -3801,6 +3801,24 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
 </div>
 
+<!-- RECEIPT CASES — ASK AMOUNT WHEN MARKING COLLECTED -->
+<div id="rc-collect-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3100;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:420px;max-width:95vw">
+    <h3 style="margin:0 0 4px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:var(--green)">task_alt</span>Mark Collected</h3>
+    <div id="rc-col-who" style="font-size:13px;color:var(--text3);margin-bottom:16px"></div>
+    <input type="hidden" id="rc-col-id">
+    <div class="action-modal-field"><label>Amount Collected (₹) *</label>
+      <input type="number" id="rc-col-amt" placeholder="0.00" min="0" step="any" onkeydown="if(event.key==='Enter') rcConfirmCollect(); if(event.key==='Escape') rcCloseCollect();">
+      <div id="rc-col-hint" style="font-size:11px;color:var(--text3);margin-top:4px"></div></div>
+    <div class="action-modal-field" style="margin-top:12px"><label>Collected On</label>
+      <input type="date" id="rc-col-date"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px">
+      <button class="top-btn" onclick="rcCloseCollect()">Cancel</button>
+      <button class="top-btn accent" onclick="rcConfirmCollect()"><span class="material-icons-round mi">task_alt</span>Confirm Collected</button>
+    </div>
+  </div>
+</div>
+
 <!-- RECEIPT CASES — IMPORT FROM EXCEL -->
 <div id="rc-import-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:560px;max-width:95vw;max-height:92vh;overflow:auto">
@@ -17919,7 +17937,8 @@ function renderReceiptCases(){
   var sum=function(a){return a.reduce(function(s,c){return s+(parseFloat(c.amount)||0);},0);};
   document.getElementById('rc-s-total').textContent=scope.length;
   document.getElementById('rc-s-col').textContent=col.length;
-  document.getElementById('rc-s-col-sub').textContent=_rcMoney(sum(col))+' collected';
+  var sumCol=col.reduce(function(t,c){ var v=(c.collectedAmt!==''&&c.collectedAmt!=null)?c.collectedAmt:c.amount; return t+(parseFloat(v)||0); },0);
+  document.getElementById('rc-s-col-sub').textContent=_rcMoney(sumCol)+' collected';
   document.getElementById('rc-s-pen').textContent=pen.length;
   document.getElementById('rc-s-pen-sub').textContent=_rcMoney(sum(pen))+' still pending';
   document.getElementById('rc-s-pct').textContent=scope.length?Math.round(col.length*100/scope.length)+'%':'0%';
@@ -17953,10 +17972,10 @@ function renderReceiptCases(){
         +'<div class="rc-amt rc-c-amt">'+(c.amount!==''&&c.amount!=null?_rcMoney(c.amount):'—')+'</div>'
         +'<div class="rc-date rc-c-date">'+_rcDateLabel(c.date)+'</div>'
         +'<div class="rc-rem rc-c-rem" title="'+_rcEsc(c.remarks||'')+'">'+_rcEsc(c.remarks||'')+'</div>'
-        +'<div class="rc-c-file" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+fileBtn+'<span class="rc-c-chip rc-chip '+(isCol?'col':'pen')+'"><span class="material-icons-round">'+(isCol?'check_circle':'hourglass_empty')+'</span>'+(isCol?'Collected'+(c.collectedOn?' · '+_rcDateLabel(c.collectedOn):''):'Pending')+'</span></div>'
+        +'<div class="rc-c-file" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+fileBtn+'<span class="rc-c-chip rc-chip '+(isCol?'col':'pen')+'"><span class="material-icons-round">'+(isCol?'check_circle':'hourglass_empty')+'</span>'+(isCol?'Collected'+((c.collectedAmt!==''&&c.collectedAmt!=null)?' '+_rcMoney(c.collectedAmt):'')+(c.collectedOn?' · '+_rcDateLabel(c.collectedOn):''):'Pending')+'</span></div>'
         +'<div class="rc-actions">'
           +(isCol?'<button class="rc-btn-undo" onclick="rcSetStatus([\''+id+'\'],\'pending\')">Mark Pending</button>'
-                 :'<button class="rc-btn-collect" onclick="rcSetStatus([\''+id+'\'],\'collected\')"><span class="material-icons-round" style="font-size:16px">task_alt</span>Mark Collected</button>')
+                 :'<button class="rc-btn-collect" onclick="rcAskCollect(\''+id+'\')"><span class="material-icons-round" style="font-size:16px">task_alt</span>Mark Collected</button>')
           +'<span class="fp-icon-btn" title="Edit" onclick="rcOpenModal(\''+id+'\')"><span class="material-icons-round" style="font-size:15px">edit</span></span>'
           +'<span class="fp-icon-btn fp-icon-del" title="Delete" onclick="rcDelete(\''+id+'\')"><span class="material-icons-round" style="font-size:15px">delete</span></span>'
         +'</div></div>';
@@ -17978,15 +17997,38 @@ function rcUpdateBulk(){
 }
 function rcBulkCollect(){ var ids=Object.keys(_rcSel); if(!ids.length) return; rcSetStatus(ids,'collected'); _rcSel={}; }
 
+/* ask how much was collected, then mark collected */
+function rcAskCollect(id){
+  if(_blockIfViewOnly()) return;
+  var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
+  document.getElementById('rc-col-id').value=id;
+  document.getElementById('rc-col-who').textContent=(c.customer||'')+(c.loan?' · '+c.loan:'');
+  var has=c.amount!==''&&c.amount!=null;
+  document.getElementById('rc-col-amt').value=has?c.amount:'';
+  document.getElementById('rc-col-hint').textContent=has?('Receipt amount: '+_rcMoney(c.amount)+' — change it if a different amount was collected.'):'';
+  document.getElementById('rc-col-date').value=_rcToday();
+  var m=document.getElementById('rc-collect-modal'); m.style.display='flex';
+  setTimeout(function(){ var a=document.getElementById('rc-col-amt'); a.focus(); a.select(); },60);
+}
+function rcCloseCollect(){ document.getElementById('rc-collect-modal').style.display='none'; }
+function rcConfirmCollect(){
+  var id=document.getElementById('rc-col-id').value, raw=document.getElementById('rc-col-amt').value;
+  var amt=parseFloat(raw);
+  if(raw===''||isNaN(amt)||amt<0){ toast('Enter the amount collected','error'); return; }
+  var d=document.getElementById('rc-col-date').value||_rcToday();
+  rcCloseCollect(); rcSetStatus([id],'collected',{amount:amt,date:d});
+}
+
 /* mark collected / pending */
-function rcSetStatus(ids,status){
+function rcSetStatus(ids,status,opts){
   if(_blockIfViewOnly()) return;
   if(!_rcRef){ toast('Select a finance company first','error'); return; }
   var upd={}, today=_rcToday(), who=_rcRole(), n=0;
   ids.forEach(function(id){
     var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
-    if(status==='collected'){ if(c.status==='collected') return; upd[id+'/status']='collected'; upd[id+'/collectedOn']=today; upd[id+'/collectedBy']=who; }
-    else { upd[id+'/status']='pending'; upd[id+'/collectedOn']=null; upd[id+'/collectedBy']=null; }
+    if(status==='collected'){ if(c.status==='collected') return; upd[id+'/status']='collected'; upd[id+'/collectedOn']=(opts&&opts.date)||today; upd[id+'/collectedBy']=who;
+      upd[id+'/collectedAmt']=(opts&&opts.amount!=null)?opts.amount:((c.amount!==''&&c.amount!=null)?c.amount:null); }
+    else { upd[id+'/status']='pending'; upd[id+'/collectedOn']=null; upd[id+'/collectedBy']=null; upd[id+'/collectedAmt']=null; }
     n++;
   });
   if(!n) return;
@@ -18114,8 +18156,8 @@ function rcDownloadExcel(){
   rows=rows.slice().sort(function(a,b){ return (b.month||'').localeCompare(a.month||'')||(a.status==='collected'?1:0)-(b.status==='collected'?1:0)||(a.customer||'').localeCompare(b.customer||''); });
   var data=rows.map(function(c){ return {
     'Month':_rcMonthLabel(c.month),'Receipt Date':c.date||'','Customer':c.customer||'','In Name':c.inName||'','Mobile':c.mobile||'','Loan No':c.loan||'','Receipt No':c.receiptNo||'',
-    'EMI Amount':c.emi===''||c.emi==null?'':Number(c.emi),'Receipt Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
-  var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:24},{wch:14},{wch:18},{wch:14},{wch:12},{wch:14},{wch:11},{wch:13},{wch:11},{wch:34}];
+    'EMI Amount':c.emi===''||c.emi==null?'':Number(c.emi),'Receipt Amount':c.amount===''||c.amount==null?'':Number(c.amount),'Status':c.status==='collected'?'Collected':'Pending','Collected On':c.collectedOn||'','Collected Amount':(c.collectedAmt===''||c.collectedAmt==null)?'':Number(c.collectedAmt),'Receipt File':c.hasFile?'Yes':'No','Remarks':c.remarks||'' }; });
+  var ws=XLSX.utils.json_to_sheet(data); ws['!cols']=[{wch:16},{wch:13},{wch:28},{wch:24},{wch:14},{wch:18},{wch:14},{wch:12},{wch:14},{wch:11},{wch:13},{wch:14},{wch:11},{wch:34}];
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Receipt Cases');
   XLSX.writeFile(wb,'KD_Receipt_Cases_'+_rcToday()+'.xlsx'); toast('Downloaded '+rows.length+' receipts');
 }
