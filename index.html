@@ -2479,6 +2479,17 @@ table.fp-table{width:100%;border-collapse:collapse;font-size:13px;min-width:980p
 .fp-rc-line .mi{font-size:15px}
 .fp-rc-line .x{margin-left:6px;color:#94a3b8;cursor:pointer;font-size:14px}
 .fp-rc-line .x:hover{color:#dc2626}
+.fp-proof{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;cursor:pointer;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.fp-proof .material-icons-round{font-size:14px}
+.fp-proof:hover{background:#dbeafe}
+.fp-proof.add{background:#f8fafc;color:#64748b;border:1px dashed #cbd5e1}
+.fp-proof.add:hover{background:#f1f5f9;color:#334155}
+#receipt-proof-drop{border:2px dashed #cbd5e1;border-radius:10px;padding:12px;text-align:center;cursor:pointer;font-size:12px;color:#64748b;background:#f8fafc}
+#receipt-proof-drop:hover{border-color:#16a34a;background:#f0fdf4}
+#receipt-proof-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#receipt-proof-thumbs .pt{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0}
+#receipt-proof-thumbs .pt img{width:100%;height:100%;object-fit:cover}
+#receipt-proof-thumbs .pt span{position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border-radius:50%;width:18px;height:18px;font-size:13px;line-height:18px;text-align:center;cursor:pointer}
 .fp-light #fpanel-customer-summary{background:#f8fafc !important;border:1px solid #e2e8f0 !important}
 .fp-light #fpanel-customer-summary [style*="color:var(--gold)"]{color:#0f172a !important}
 /* modals in light theme */
@@ -5465,7 +5476,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 
 <!-- RECORD RECEIVED MODAL — logs a payment received against a specific funding entry (including lump/unattributed ones) -->
 <div id="receipt-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
-  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:380px;max-width:95vw">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:420px;max-width:95vw;max-height:92vh;overflow:auto">
     <h3 style="margin:0 0 6px;display:flex;align-items:center;gap:8px;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-size:18px">
       <span class="material-icons-round mi" style="color:var(--green)">check_circle</span>Record Payment Received
     </h3>
@@ -5484,6 +5495,15 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <label>Note</label>
         <input type="text" id="receipt-note" placeholder="e.g. Cash received from…">
       </div>
+      <div class="action-modal-field" style="grid-column:span 2">
+        <label>Payment Proof / Screenshot <span style="font-weight:400;color:var(--text3)">(optional)</span></label>
+        <div id="receipt-proof-drop" onclick="document.getElementById('receipt-proof-file').click()">
+          <span class="material-icons-round" style="vertical-align:middle;font-size:20px">add_photo_alternate</span>
+          Click to choose screenshot(s), or press <b>Ctrl+V</b> to paste
+        </div>
+        <input type="file" id="receipt-proof-file" accept="image/*" multiple style="display:none" onchange="_rcpAddFiles(this.files);this.value=''">
+        <div id="receipt-proof-thumbs"></div>
+      </div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px">
       <button class="top-btn accent" onclick="saveReceipt()">
@@ -5497,6 +5517,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 </div>
 
 
+<input type="file" id="fp-proof-file" accept="image/*" multiple style="display:none" onchange="_fpAttachDone(this)">
 <!-- CONFIRM MODAL -->
 <div id="confirm-modal">
   <div id="confirm-modal-box">
@@ -8272,7 +8293,7 @@ function renderFundingPanel(){
       </tr>`;
       const sub = receipts.length ? `<tr class="fp-sub"><td></td><td colspan="10">${
         receipts.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(r=>
-          `<div class="fp-rc-line"><span class="material-icons-round mi">subdirectory_arrow_right</span><b>${fmt(parseFloat(r.amount)||0)}</b> received on ${E(r.date||'—')}${r.note?' · '+E(r.note):''}<span class="material-icons-round mi x" title="Delete this receipt" onclick="deleteReceipt('${f.id}','${r.id}')">close</span></div>`
+          `<div class="fp-rc-line"><span class="material-icons-round mi">subdirectory_arrow_right</span><b>${fmt(parseFloat(r.amount)||0)}</b> received on ${E(r.date||'—')}${r.note?' · '+E(r.note):''}${(r.proofCount>0)?`<span class="fp-proof" title="View payment proof" onclick="fpViewProof('${f.id}','${r.id}')"><span class="material-icons-round">image</span>Proof (${r.proofCount})</span><span class="fp-proof add" title="Add more proof" onclick="fpAttachProof('${f.id}','${r.id}')"><span class="material-icons-round">add</span></span>`:`<span class="fp-proof add" title="Attach payment screenshot" onclick="fpAttachProof('${f.id}','${r.id}')"><span class="material-icons-round">add_photo_alternate</span>Add proof</span>`}<span class="material-icons-round mi x" title="Delete this receipt" onclick="deleteReceipt('${f.id}','${r.id}')">close</span></div>`
         ).join('')}</td></tr>` : '';
       return main + sub;
     }).join('');
@@ -9249,6 +9270,7 @@ function openReceiptModal(fundId){
   document.getElementById('receipt-amount').value = '';
   document.getElementById('receipt-date').value = new Date().toISOString().split('T')[0];
   document.getElementById('receipt-note').value = '';
+  _rcpPending = []; _rcpRenderThumbs();
   const received = (entry.receipts||[]).reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
   const remaining = Math.max(0, (parseFloat(entry.amount)||0) - received);
   const name = entry.customer || getFundingCustomerName(entry.loan) || 'Unattributed / Pool Entry';
@@ -9270,19 +9292,23 @@ async function saveReceipt(){
   const amount = parseFloat(document.getElementById('receipt-amount').value);
   if(isNaN(amount) || amount<=0){ toast('Enter a valid amount received','warning'); return; }
   if(!entry.receipts) entry.receipts = [];
+  const _newRid = 'rcpt_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  const _proofs = _rcpPending.slice(); _rcpPending = [];
   entry.receipts.push({
-    id: 'rcpt_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),
+    id: _newRid,
     amount,
     date: document.getElementById('receipt-date').value||new Date().toISOString().split('T')[0],
     note: document.getElementById('receipt-note').value.trim(),
     ts: new Date().toISOString(),
+    proofCount: _proofs.length,
   });
   // Optimistic UI — update the screen immediately instead of waiting on the
   // Firebase round-trip; the actual sync happens in the background below.
   closeReceiptModal();
   if(typeof renderFundingPanel==='function') renderFundingPanel();
-  toast(`Payment of ${fmt(amount)} recorded`,'success');
+  toast(`Payment of ${fmt(amount)} recorded`+(_proofs.length?' with proof':''),'success');
   _fbSaveFundingsOnly();
+  if(_proofs.length) _fpSaveProofs(fundId,_newRid,_proofs);
 }
 async function deleteReceipt(fundId, receiptId){
   if(_blockIfViewOnly())return;
@@ -9290,9 +9316,105 @@ async function deleteReceipt(fundId, receiptId){
   if(!entry) return;
   if(!confirm('Delete this received-payment record? This only removes this single receipt — the funding entry itself stays.')) return;
   entry.receipts = (entry.receipts||[]).filter(r=>r.id!==receiptId);
+  delete _fpProofCache[receiptId];
+  try{ _rtdb.ref(_fbPath('payment_proofs/'+fundId+'/'+receiptId)).remove(); }catch(e){}
   if(typeof renderFundingPanel==='function') renderFundingPanel();
   toast('Receipt deleted','success');
   _fbSaveFundingsOnly();
+}
+
+/* ===== PAYMENT PROOF (screenshots attached to a received payment) =====
+   Images are compressed and stored in their own Firebase node
+   payment_proofs/<fundId>/<receiptId>/<proofId> so the main fundings blob stays light.
+   The receipt itself only keeps proofCount. */
+let _rcpPending = [];
+const _fpProofCache = {};
+let _fpAttachCtx = null;
+function _fpCompress(file){
+  return new Promise((res,rej)=>{
+    if(!file || !/^image\//.test(file.type)) return rej(new Error('Only image files are allowed'));
+    const fr=new FileReader();
+    fr.onerror=()=>rej(new Error('Could not read file'));
+    fr.onload=()=>{
+      const im=new Image();
+      im.onerror=()=>rej(new Error('Could not open image'));
+      im.onload=()=>{
+        let w=im.width,h=im.height; const M=1400;
+        if(Math.max(w,h)>M){const k=M/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k);}
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(im,0,0,w,h);
+        let q=.72, d=cv.toDataURL('image/jpeg',q);
+        while(d.length>700000 && q>.3){ q-=.1; d=cv.toDataURL('image/jpeg',q); }
+        res(d);
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function _rcpRenderThumbs(){
+  const el=document.getElementById('receipt-proof-thumbs'); if(!el) return;
+  el.innerHTML=_rcpPending.map((d,i)=>`<div class="pt"><img src="${d}"><span title="Remove" onclick="_rcpRemove(${i})">×</span></div>`).join('');
+}
+function _rcpRemove(i){ _rcpPending.splice(i,1); _rcpRenderThumbs(); }
+async function _rcpAddFiles(files){
+  for(const f of Array.from(files||[])){
+    try{ _rcpPending.push(await _fpCompress(f)); }
+    catch(e){ toast((f.name||'File')+': '+e.message,'error'); }
+  }
+  _rcpRenderThumbs();
+}
+// Ctrl+V a screenshot straight into the Record Payment dialog
+document.addEventListener('paste',e=>{
+  const m=document.getElementById('receipt-modal');
+  if(!m || m.style.display!=='flex') return;
+  const imgs=Array.from((e.clipboardData&&e.clipboardData.items)||[]).filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());
+  if(imgs.length){ e.preventDefault(); _rcpAddFiles(imgs); }
+});
+async function _fpSaveProofs(fundId,rid,list){
+  try{
+    const ref=_rtdb.ref(_fbPath('payment_proofs/'+fundId+'/'+rid));
+    await Promise.all(list.map(d=>ref.push({data:d,ts:new Date().toISOString()})));
+    delete _fpProofCache[rid];
+  }catch(err){
+    console.error('Proof save error',err);
+    toast('Payment saved, but proof upload failed — '+(err.message||err),'error');
+  }
+}
+async function fpViewProof(fundId,rid){
+  try{
+    let list=_fpProofCache[rid];
+    if(!list){
+      toast('Loading proof…','warning');
+      const snap=await _rtdb.ref(_fbPath('payment_proofs/'+fundId+'/'+rid)).once('value');
+      const v=snap.val()||{};
+      list=Object.keys(v).sort().map(k=>v[k].data).filter(Boolean);
+      _fpProofCache[rid]=list;
+    }
+    if(!list.length){ toast('No proof image found','warning'); return; }
+    showExpensePhotoGallery(list,0);
+  }catch(err){ toast('Could not load proof — '+(err.message||err),'error'); }
+}
+function fpAttachProof(fundId,rid){
+  if(_blockIfViewOnly())return;
+  _fpAttachCtx={fundId,rid};
+  const i=document.getElementById('fp-proof-file'); i.value=''; i.click();
+}
+async function _fpAttachDone(inp){
+  const ctx=_fpAttachCtx, files=Array.from(inp.files||[]);
+  if(!ctx||!files.length) return;
+  const entry=(DB.fundings||[]).find(f=>f.id===ctx.fundId);
+  const rc=entry && (entry.receipts||[]).find(r=>r.id===ctx.rid);
+  if(!rc){ toast('Payment record not found','error'); return; }
+  toast('Uploading proof…','warning');
+  const out=[];
+  for(const f of files){ try{ out.push(await _fpCompress(f)); }catch(e){ toast((f.name||'File')+': '+e.message,'error'); } }
+  if(!out.length) return;
+  rc.proofCount=(rc.proofCount||0)+out.length;
+  if(typeof renderFundingPanel==='function') renderFundingPanel();
+  _fbSaveFundingsOnly();
+  await _fpSaveProofs(ctx.fundId,ctx.rid,out);
+  toast('Proof attached','success');
 }
 // Deletes ONLY this single funding transaction. Never touches the customer,
 // never touches other funding months for the same loan, never touches
