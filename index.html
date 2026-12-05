@@ -3400,7 +3400,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div class="page-header">
     <div>
       <div class="page-title">Seizure List</div>
-      <div class="page-sub">Upload the seizure Excel — columns are auto-detected and arranged in one standard format.</div>
+      <div class="page-sub">Upload the seizure Excel — all columns are shown with the same names and order as in your file.</div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="top-btn" onclick="szExport()"><span class="material-icons-round mi">download</span>Download Excel</button>
@@ -3421,6 +3421,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div id="sz-drop" onclick="document.getElementById('sz-file').click()" style="border:2px dashed #cbd5e1;border-radius:12px;padding:22px;text-align:center;cursor:pointer;margin-bottom:14px;color:#64748b">
     <span class="material-icons-round" style="font-size:30px">cloud_upload</span><div style="font-weight:700;color:#0f172a">Drop seizure Excel here or click to browse</div><div style="font-size:12px">CSV · XLSX · XLSM · XLS — any column order, header row is found automatically</div>
   </div>
+  <div id="sz-files" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
   <div class="fp-table-wrap" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px"><table class="fp-table" id="sz-table"></table></div>
 </div>
 
@@ -19206,6 +19207,27 @@ function _szFindHeaderRow(rows){
 }
 function _szFinanceFromFile(fn){ return String(fn||'').replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').split(' ')[0].toUpperCase(); }
 
+function _szArr(x){
+  if(Array.isArray(x)) return x.map(function(a){return a==null?'':String(a);});
+  if(x && typeof x==='object') return Object.keys(x).sort(function(a,b){return a-b;}).map(function(k){return x[k]==null?'':String(x[k]);});
+  return [];
+}
+function _szCells(r){
+  var h=_szArr(r.h), v=_szArr(r.v);
+  if(h.length) return {h:h,v:v};
+  h=[]; v=[]; // rows imported before this change: fall back to the old standard columns
+  SZ_COLS.forEach(function(c){ var x=r[c.k]; if(x!=null && x!=='' && x!==0){ h.push(c.l); v.push(String(x)); } });
+  Object.keys(r.extra||{}).forEach(function(k){ h.push(k); v.push(String(r.extra[k])); });
+  return {h:h,v:v};
+}
+// union of the files' own headers, in the order they appear in the file(s)
+function szColumns(list){
+  var cols=[], seen={};
+  list.slice().sort(function(a,b){ return (a.importedAt||0)-(b.importedAt||0) || (a.ord||0)-(b.ord||0); }).forEach(function(r){
+    _szCells(r).h.forEach(function(hh){ var k=_szNorm(hh); if(!seen[k]){ seen[k]=1; cols.push({k:k,l:hh}); } });
+  });
+  return cols;
+}
 function szEnsureListener(){
   try{
     if(typeof _rtdb==='undefined'||!_rtdb||!window.ACTIVE_DB) return;
@@ -19230,14 +19252,28 @@ function szImport(files){
   Array.prototype.forEach.call(files,function(file){
     var fr=new FileReader();
     fr.onload=function(e){
+      var fileTs=Date.now();
       try{
         var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
         wb.SheetNames.forEach(function(sn){
           var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
           if(!rows.length) return;
+          var disp=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});
           var hr=_szFindHeaderRow(rows), headers=rows[hr]||[];
           var mm=_szMapHeaders(headers), map=mm.map;
           if(map.loan==null && map.vehicle==null && map.name==null) return; // not a data sheet
+          // every column of the file, in file order, with the file's own header text
+          var maxLen=0; rows.forEach(function(rw,ri){ if(ri>=hr && rw && rw.length>maxLen) maxLen=rw.length; });
+          var colIdx=[], dh={}, usedNames={};
+          for(var ci=0;ci<maxLen;ci++){
+            var hasHead=String(headers[ci]==null?'':headers[ci]).trim()!=='', hasData=false;
+            if(!hasHead){ for(var rr=hr+1;rr<rows.length;rr++){ if(rows[rr] && String(rows[rr][ci]==null?'':rows[rr][ci]).trim()!==''){ hasData=true; break; } } }
+            if(!hasHead && !hasData) continue;
+            var nm=hasHead?String(headers[ci]).trim():('Column '+(ci+1));
+            if(usedNames[nm]){ usedNames[nm]++; nm=nm+' ('+usedNames[nm]+')'; } else usedNames[nm]=1;
+            dh[ci]=nm; colIdx.push(ci);
+          }
+          var sameShape=(disp.length===rows.length);
           for(var r=hr+1;r<rows.length;r++){
             var row=rows[r]; if(!row||!row.some(function(c){return String(c).trim()!=='';})) continue;
             var o={};
@@ -19249,9 +19285,13 @@ function szImport(files){
             if(!o.loan && !o.vehicle && !o.name) continue;
             if(o.vehicle) o.vehicle=o.vehicle.toUpperCase().replace(/\s+/g,'');
             if(!o.finance) o.finance=_szFinanceFromFile(file.name);
-            var extra={}; headers.forEach(function(h,i){ if(!mm.used[i] && String(h).trim() && String(row[i]).trim()!=='') extra[String(h).trim().replace(/[.#$\/\[\]]/g,' ')]=(row[i] instanceof Date)?_szDate(row[i]):String(row[i]); });
-            if(Object.keys(extra).length) o.extra=extra;
-            o.file=file.name; o.importedAt=Date.now();
+            o.h=colIdx.map(function(i){return dh[i];});
+            o.v=colIdx.map(function(i){
+              var dv=sameShape && disp[r] ? disp[r][i] : row[i];
+              if(dv instanceof Date) return _szDate(dv);
+              return String(dv==null?'':dv).trim();
+            });
+            o.ord=r; o.file=file.name; o.importedAt=fileTs;
             var key=_szKey(o.loan)||_szKey(o.vehicle);
             var id=(key&&existing[key])||null;
             if(id) updated++; else { id='sz'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); if(key) existing[key]=id; }
@@ -19278,8 +19318,8 @@ function szFiltered(){
   return _SZ.filter(function(r){
     if(f && r.finance!==f) return false;
     if(!q) return true;
-    return [r.loan,r.name,r.vehicle,r.chassis,r.engine,r.model,r.yard,r.agency,r.branch].join(' ').toLowerCase().indexOf(q)>=0;
-  }).sort(function(a,b){ return (b.importedAt||0)-(a.importedAt||0); });
+    return [r.loan,r.name,r.vehicle,r.chassis,r.engine,r.model,r.yard,r.agency,r.branch].concat(_szArr(r.v)).join(' ').toLowerCase().indexOf(q)>=0;
+  }).sort(function(a,b){ return (b.importedAt||0)-(a.importedAt||0) || (a.ord||0)-(b.ord||0); });
 }
 function renderSeizureList(){
   szEnsureListener();
@@ -19291,18 +19331,24 @@ function renderSeizureList(){
   document.getElementById('sz-s-pos').textContent=_szMoney(list.reduce(function(s,r){return s+(+r.pos||0);},0));
   document.getElementById('sz-s-fin').textContent=fins.length;
   document.getElementById('sz-s-files').textContent=Object.keys(files).length+' file(s)';
-  var cols=SZ_COLS.filter(function(c){ return _SZ.some(function(r){ return r[c.k]!=null && r[c.k]!=='' && r[c.k]!==0; }); });
-  if(!cols.length) cols=SZ_COLS.slice(0,8);
+  var fl=document.getElementById('sz-files');
+  if(fl){
+    var fc={}, fo=[]; _SZ.forEach(function(r){ var n=r.file||'(unknown file)'; if(!fc[n]){ fc[n]=0; fo.push(n); } fc[n]++; });
+    fl.innerHTML=fo.map(function(n){
+      return '<span style="display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:5px 8px 5px 12px;font-size:12.5px;color:#0f172a">'
+        +'<span class="material-icons-round" style="font-size:16px;color:#16a34a">description</span>'+_szEsc(n)+' <b>'+fc[n]+'</b>'
+        +'<span class="material-icons-round sz-del-file" data-file="'+_szEsc(n)+'" style="font-size:18px;cursor:pointer;color:#ef4444" title="Delete this file\'s records">cancel</span></span>';
+    }).join('');
+    Array.prototype.forEach.call(fl.querySelectorAll('.sz-del-file'),function(el){ el.onclick=function(){ szDeleteFile(el.getAttribute('data-file')); }; });
+  }
   var t=document.getElementById('sz-table'); if(!t) return;
   if(!list.length){ t.innerHTML='<tr><td style="padding:30px;text-align:center;color:#64748b">No seizure records yet — upload an Excel file above.</td></tr>'; return; }
-  var h='<thead><tr><th class="ctr">#</th>'+cols.map(function(c){return '<th'+((c.k==='pos'||c.k==='emi')?' class="num"':'')+'>'+c.l+'</th>';}).join('')+'<th class="ctr"></th></tr></thead><tbody>';
+  var cols=szColumns(list);
+  var h='<thead><tr><th class="ctr">#</th>'+cols.map(function(c){return '<th>'+_szEsc(c.l)+'</th>';}).join('')+'<th class="ctr"></th></tr></thead><tbody>';
   list.slice(0,2000).forEach(function(r,i){
+    var cc=_szCells(r), m={}; cc.h.forEach(function(hh,j){ m[_szNorm(hh)]=cc.v[j]; });
     h+='<tr class="fp-r"><td class="ctr" style="color:#94a3b8">'+(i+1)+'</td>'+cols.map(function(c){
-      var v=r[c.k];
-      if(c.k==='pos'||c.k==='emi') return '<td class="num">'+(v?_szMoney(+v):'—')+'</td>';
-      if(c.k==='vehicle') return '<td style="font-weight:700;font-family:monospace">'+_szEsc(v||'—')+'</td>';
-      if(c.k==='loan') return '<td style="font-weight:600">'+_szEsc(v||'—')+'</td>';
-      return '<td>'+_szEsc(v||'—')+'</td>';
+      var v=m[c.k]; return '<td>'+(v==null||v===''?'':_szEsc(v))+'</td>';
     }).join('')+'<td class="ctr"><span class="material-icons-round" style="font-size:18px;cursor:pointer;color:#ef4444" title="Delete" onclick="szDelete(\''+r.id+'\')">delete</span></td></tr>';
   });
   if(list.length>2000) h+='<tr><td colspan="'+(cols.length+2)+'" style="text-align:center;color:#64748b">Showing first 2,000 of '+list.length+' — use search to narrow down, or Download Excel for all.</td></tr>';
@@ -19313,6 +19359,15 @@ function szDelete(id){
   _SZ=_SZ.filter(function(r){return r.id!==id;}); renderSeizureList(); szBadge();
   if(_szRef) _szRef.child(id).remove();
 }
+function szDeleteFile(name){
+  var ids=_SZ.filter(function(r){ return (r.file||'(unknown file)')===name; }).map(function(r){return r.id;});
+  if(!ids.length) return;
+  if(!confirm('Delete all '+ids.length+' record(s) imported from "'+name+'"?')) return;
+  _SZ=_SZ.filter(function(r){ return ids.indexOf(r.id)<0; });
+  renderSeizureList(); szBadge();
+  if(_szRef){ var u={}; ids.forEach(function(id){ u[id]=null; }); _szRef.update(u).catch(function(e){ console.error(e); toast('Deleted locally, sync failed','warning'); }); }
+  toast('Deleted '+ids.length+' record(s) from '+name,'success');
+}
 function szClearAll(){
   if(!_SZ.length) return;
   if(!confirm('Delete ALL '+_SZ.length+' seizure records for this finance workspace?')) return;
@@ -19320,9 +19375,12 @@ function szClearAll(){
 }
 function szExport(){
   var list=szFiltered(); if(!list.length){ toast('Nothing to export','warning'); return; }
-  var extraKeys=[]; list.forEach(function(r){ Object.keys(r.extra||{}).forEach(function(k){ if(extraKeys.indexOf(k)<0) extraKeys.push(k); }); });
-  var aoa=[['S.No'].concat(SZ_COLS.map(function(c){return c.l;}),extraKeys,['Source File'])];
-  list.forEach(function(r,i){ aoa.push([i+1].concat(SZ_COLS.map(function(c){return r[c.k]==null?'':r[c.k];}),extraKeys.map(function(k){return (r.extra||{})[k]||'';}),[r.file||''])); });
+  var cols=szColumns(list);
+  var aoa=[['S.No'].concat(cols.map(function(c){return c.l;}),['Source File'])];
+  list.forEach(function(r,i){
+    var cc=_szCells(r), m={}; cc.h.forEach(function(hh,j){ m[_szNorm(hh)]=cc.v[j]; });
+    aoa.push([i+1].concat(cols.map(function(c){return m[c.k]==null?'':m[c.k];}),[r.file||'']));
+  });
   var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=aoa[0].map(function(h){return {wch:Math.max(10,String(h).length+4)};});
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Seizure List');
   XLSX.writeFile(wb,'Seizure_List_'+new Date().toISOString().slice(0,10)+'.xlsx');
