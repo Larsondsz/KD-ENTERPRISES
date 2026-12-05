@@ -3034,6 +3034,9 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <span class="material-icons-round mi">car_crash</span>Repo Vehicles
     <span class="nav-badge" id="rv-nav-badge">0</span>
   </div>
+  <div class="nav-item" id="cg-nav-item" onclick="showPage('cash-ledger')" style="display:none">
+    <span class="material-icons-round mi">payments</span>Cash Ledger
+  </div>
   <div class="nav-item" onclick="showPage('analytics')">
     <span class="material-icons-round mi">bar_chart</span>Analytics
   </div>
@@ -3991,6 +3994,77 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 </div>
 
 <!-- ===== REPOSSESSED VEHICLES ===== -->
+<div id="page-cash-ledger" class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Cash Ledger</div>
+      <div class="page-sub">Money given to people (with a note), payouts received, and your profit</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="top-btn" onclick="cgExport()"><span class="material-icons-round mi">download</span>Export Excel</button>
+      <button class="top-btn accent" onclick="cgOpenModal()"><span class="material-icons-round mi">add</span>Add Entry</button>
+    </div>
+  </div>
+  <div class="stats-grid" id="cg-stats" style="margin-bottom:18px"></div>
+  <div class="list-controls" style="flex-wrap:wrap;gap:8px">
+    <input type="text" id="cg-q" class="filter-btn" placeholder="Search person / note / amount…" style="width:300px;max-width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:6px 12px;color:var(--text);outline:none;" oninput="renderCashLedger()">
+    <select class="filter-select" id="cg-type" onchange="renderCashLedger()">
+      <option value="">All (Given + Payout)</option>
+      <option value="given">Money Given</option>
+      <option value="payout">Payout</option>
+    </select>
+    <select class="filter-select" id="cg-month" onchange="renderCashLedger()"><option value="">All Months</option></select>
+    <select class="filter-select" id="cg-person" onchange="renderCashLedger()"><option value="">All People</option></select>
+    <button class="top-btn" onclick="cgClearFilters()">Clear</button>
+    <span class="record-count" id="cg-info"></span>
+  </div>
+  <div style="font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:16px 0 8px">Month-wise payout, money given &amp; profit</div>
+  <div class="table-wrap" style="margin-bottom:18px">
+    <table>
+      <thead><tr><th>Month</th><th style="text-align:right">Payout ₹</th><th style="text-align:right">Money Given ₹</th><th style="text-align:right">Profit ₹</th></tr></thead>
+      <tbody id="cg-month-body"></tbody>
+    </table>
+  </div>
+  <div style="font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:0 0 8px">Entries</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Date</th><th>Type</th><th>Person</th><th>Note</th><th style="text-align:right">Amount ₹</th><th style="width:90px"></th></tr></thead>
+      <tbody id="cg-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cg-modal">
+  <div class="modal" style="width:520px">
+    <h3 id="cg-modal-title">Add Cash Entry</h3>
+    <input type="hidden" id="cg-id">
+    <div class="form-field" style="margin-bottom:14px">
+      <label>Entry Type</label>
+      <div style="display:flex;gap:10px">
+        <label id="cg-type-given-lbl" style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--r2);cursor:pointer;text-transform:none;letter-spacing:0">
+          <input type="radio" name="cg-type-in" id="cg-type-given" value="given" checked onchange="cgTypeStyle()" style="width:auto"> <span><b>Money Given</b><br><small style="color:var(--text3)">Cash you gave to a person</small></span>
+        </label>
+        <label id="cg-type-payout-lbl" style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--r2);cursor:pointer;text-transform:none;letter-spacing:0">
+          <input type="radio" name="cg-type-in" id="cg-type-payout" value="payout" onchange="cgTypeStyle()" style="width:auto"> <span><b>Payout</b><br><small style="color:var(--text3)">Money you received</small></span>
+        </label>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="form-field"><label>Date</label><input type="date" id="cg-date"></div>
+      <div class="form-field"><label>Amount ₹ *</label><input type="number" id="cg-amount" min="0" step="any" placeholder="0"></div>
+      <div class="form-field" style="grid-column:1/-1"><label id="cg-person-lbl">Given To *</label><input type="text" id="cg-person-in" list="cg-person-list" placeholder="Person name"><datalist id="cg-person-list"></datalist></div>
+    </div>
+    <div class="form-field">
+      <label>Note</label>
+      <textarea id="cg-note" rows="3" placeholder="Why / for which vehicle or work…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="cgCloseModal()">Cancel</button>
+      <button class="top-btn accent" id="cg-save-btn" onclick="cgSave()">Save</button>
+    </div>
+  </div>
+</div>
+
 <div id="page-repo-vehicles" class="page">
   <div class="page-header">
     <div>
@@ -10707,6 +10781,9 @@ function showPage(name){
   if(name==='attendance' && (!_currentUser || (_currentUser.role!=='admin' && _currentUser.role!=='director'))){
     toast('Admin access required','error'); return;
   }
+  if(name==='cash-ledger' && (!_currentUser || (_currentUser.role!=='admin' && _currentUser.role!=='director'))){
+    toast('Admin access required','error'); return;
+  }
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
   const page=document.getElementById('page-'+name);
@@ -10733,6 +10810,7 @@ function showPage(name){
   if(name==='seizure-list') { if(typeof renderSeizureList==='function') renderSeizureList(); }
   if(name==='receipt-cases') { if(typeof renderReceiptCases==='function') renderReceiptCases(); }
   if(name==='repo-vehicles') { if(typeof renderRepoVehicles==='function') renderRepoVehicles(); }
+  if(name==='cash-ledger') { if(typeof renderCashLedger==='function') renderCashLedger(); }
   if(name==='cibil') { if(typeof refreshCibilStats==='function') refreshCibilStats(); }
   if(name==='excel-report') { if(typeof _xrLoadFromFirebase==='function') _xrLoadFromFirebase(); }
 }
@@ -18943,12 +19021,70 @@ function rvOpenModal(id){
 function rvCloseModal(){ if(typeof rvSugHide==='function') rvSugHide(); document.getElementById('rv-modal').style.display='none'; }
 
 /* ---------- files ---------- */
+/* ---------- automatic PDF compression (renders pages to JPEG and rebuilds a small PDF) ---------- */
+var RV_PDF_TARGET=950000, RV_PDF_MAX=2000000, _rvPdfJsP=null;
+function rvFmtSize(b){ return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'; }
+function rvLoadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_rvPdfJsP) return _rvPdfJsP;
+  _rvPdfJsP=new Promise(function(res,rej){
+    var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload=function(){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); }catch(e){ _rvPdfJsP=null; rej(e); } };
+    sc.onerror=function(){ _rvPdfJsP=null; rej(new Error('compressor could not load (check internet)')); };
+    document.head.appendChild(sc);
+  });
+  return _rvPdfJsP;
+}
+function rvCompressPdf(file){
+  if(!window.jspdf || !window.jspdf.jsPDF) return Promise.reject(new Error('PDF library not loaded'));
+  return file.arrayBuffer().then(function(buf){
+    return rvLoadPdfJs().then(function(lib){ return lib.getDocument({data:new Uint8Array(buf)}).promise; });
+  }).then(function(pdf){
+    var ladder=[[1500,.72],[1300,.62],[1150,.55],[1000,.5],[900,.45],[800,.4],[700,.35],[600,.3]]; /* [longest side px, jpeg quality] */
+    function attempt(k){
+      var L=ladder[k], doc=null, p=Promise.resolve();
+      for(var i=1;i<=pdf.numPages;i++){ (function(pn){
+        p=p.then(function(){ return pdf.getPage(pn).then(function(page){
+          var v1=page.getViewport({scale:1}), vp=page.getViewport({scale:L[0]/Math.max(v1.width,v1.height)});
+          var cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
+          var ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+          return page.render({canvasContext:ctx,viewport:vp}).promise.then(function(){
+            var jpg=cv.toDataURL('image/jpeg',L[1]); cv.width=1; cv.height=1;
+            var w=v1.width, h=v1.height, o=w>h?'l':'p';
+            if(!doc) doc=new window.jspdf.jsPDF({unit:'pt',format:[w,h],orientation:o,compress:true}); else doc.addPage([w,h],o);
+            doc.addImage(jpg,'JPEG',0,0,w,h,undefined,'FAST');
+          });
+        }); });
+      })(i); }
+      return p.then(function(){
+        var blob=doc.output('blob');
+        if(blob.size<=RV_PDF_TARGET) return blob;
+        if(k>=ladder.length-1){ if(blob.size<=RV_PDF_MAX) return blob; throw new Error('too many pages to get under 1 MB — split the PDF'); }
+        return attempt(blob.size>RV_PDF_TARGET*2.2?Math.min(k+2,ladder.length-1):k+1);
+      });
+    }
+    return attempt(0);
+  });
+}
 function rvProcessFile(file){
   return new Promise(function(res,rej){
     var isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name);
     var fr=new FileReader(); fr.onerror=function(){rej(new Error('Could not read file'));};
     fr.onload=function(){
-      if(isPdf){ if(fr.result.length>4000000){ rej(new Error('PDF is too large (max ~3 MB). Compress it or upload photos.')); return; } res({data:fr.result,type:'pdf',name:file.name}); return; }
+      if(isPdf){
+        /* PDFs are compressed automatically so the stored file stays under ~1 MB */
+        if(file.size<=RV_PDF_TARGET){ res({data:fr.result,type:'pdf',name:file.name}); return; }
+        toast('Compressing "'+file.name+'" ('+rvFmtSize(file.size)+')…','warning');
+        rvCompressPdf(file).then(function(blob){
+          var fr2=new FileReader(); fr2.onerror=function(){rej(new Error('Could not read compressed PDF'));};
+          fr2.onload=function(){ toast('PDF compressed: '+rvFmtSize(file.size)+' → '+rvFmtSize(blob.size)); res({data:fr2.result,type:'pdf',name:file.name}); };
+          fr2.readAsDataURL(blob);
+        }).catch(function(e){
+          if(fr.result.length<=4000000){ toast('Could not compress "'+file.name+'" — stored as is','warning'); res({data:fr.result,type:'pdf',name:file.name}); }
+          else rej(new Error('PDF is too large and could not be compressed — '+((e&&e.message)||e)));
+        });
+        return;
+      }
       var im=new Image(); im.onerror=function(){rej(new Error('Not a valid image'));};
       im.onload=function(){
         var M=1600,w=im.width,h=im.height,k=Math.min(1,M/Math.max(w,h)); w=Math.round(w*k); h=Math.round(h*k);
@@ -19246,6 +19382,160 @@ function rvpQuickDone(inp){
 })();
 </script>
 
+<script>
+/* ================= CASH LEDGER : money given / payouts / profit ================= */
+var _CG=[], _cgRef=null, _cgPath=null;
+function _cgActive(){ var p=document.getElementById('page-cash-ledger'); return p && p.classList.contains('active'); }
+function _cgTypeName(t){ return t==='payout'?'Payout':'Money Given'; }
+/* live sync: <finance>/cash_ledger/{id} */
+function cgEnsureListener(){
+  try{
+    if(typeof _rtdb==='undefined' || !_rtdb || !window.ACTIVE_DB) return;
+    var p=_fbPath('cash_ledger'); if(p===_cgPath) return;
+    if(_cgRef){ try{_cgRef.off();}catch(e){} }
+    _cgPath=p; _CG=[]; _cgRef=_rtdb.ref(p);
+    _cgRef.on('value',function(snap){
+      var v=snap.val()||{};
+      _CG=Object.keys(v).map(function(k){var o=v[k]||{}; o.id=k; return o;});
+      if(_cgActive()) renderCashLedger();
+    },function(err){ console.error('cash_ledger sync',err); });
+    if(_cgActive()) renderCashLedger();
+  }catch(e){ console.error(e); }
+}
+setInterval(cgEnsureListener,1500);
+/* the Cash Ledger menu item is for admin / director only (it shows profit) */
+function cgNavVisibility(){
+  var el=document.getElementById('cg-nav-item'); if(!el) return;
+  var r=(typeof _currentUser!=='undefined' && _currentUser && _currentUser.role)||'';
+  el.style.display=(r==='admin'||r==='director')?'':'none';
+}
+setInterval(cgNavVisibility,1000);
+
+function cgFiltered(){
+  var q=_rvV('cg-q').toLowerCase(), t=_rvV('cg-type'), m=_rvV('cg-month'), p=_rvV('cg-person');
+  return _CG.filter(function(c){
+    if(t && c.type!==t) return false;
+    if(m && c.month!==m) return false;
+    if(p && (c.person||'').trim()!==p) return false;
+    if(q && [c.person,c.note,c.amount].join(' ').toLowerCase().indexOf(q)<0) return false;
+    return true;
+  }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||'') || (b.createdAt||'').localeCompare(a.createdAt||''); });
+}
+function cgSums(list){
+  var pay=0, giv=0; list.forEach(function(c){ if(c.type==='payout') pay+=_rvN(c.amount); else giv+=_rvN(c.amount); });
+  return {pay:pay, giv:giv, profit:pay-giv};
+}
+function cgClearFilters(){ ['cg-q','cg-type','cg-month','cg-person'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderCashLedger(); }
+function cgSetMonth(m){ var e=document.getElementById('cg-month'); if(e) e.value=m; renderCashLedger(); }
+
+function renderCashLedger(){
+  var body=document.getElementById('cg-tbody'); if(!body) return;
+  cgEnsureListener();
+  var months=Array.from(new Set(_CG.map(function(c){return c.month;}).filter(Boolean))).sort().reverse();
+  var people=Array.from(new Set(_CG.map(function(c){return (c.person||'').trim();}).filter(Boolean))).sort();
+  _rvFillSelect('cg-month',months,_rvMonthLabel,'All Months');
+  _rvFillSelect('cg-person',people,null,'All People');
+  var dl=document.getElementById('cg-person-list'); if(dl) dl.innerHTML=people.map(function(n){return '<option value="'+_rvEsc(n)+'">';}).join('');
+
+  var rows=cgFiltered(), S=cgSums(rows);
+  var card=function(label,val,color,icon){ return '<div class="stat-card"><div class="label"'+(color?' style="color:'+color+'"':'')+'>'+label+'</div><div class="value"'+(color?' style="color:'+color+'"':'')+'>'+val+'</div><span class="material-icons-round icon"'+(color?' style="color:'+color+'"':'')+'>'+icon+'</span></div>'; };
+  document.getElementById('cg-stats').innerHTML=
+    card('Payout',_rvMoney(S.pay),'var(--green)','south_west')+
+    card('Money Given',_rvMoney(S.giv),'#f39c12','north_east')+
+    card('Profit',(S.profit<0?'−':'')+_rvMoney(Math.abs(S.profit)),S.profit<0?'var(--red)':'#3498db','trending_up');
+  document.getElementById('cg-info').textContent=rows.length+' of '+_CG.length+' entries';
+
+  /* month-wise summary (all entries) */
+  var mb=document.getElementById('cg-month-body'), curM=_rvV('cg-month');
+  if(!_CG.length){ mb.innerHTML='<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text3)">No entries yet</td></tr>'; }
+  else {
+    var money=function(n){ return (n<0?'−':'')+_rvMoney(Math.abs(n)); };
+    mb.innerHTML=months.map(function(m){
+      var x=cgSums(_CG.filter(function(c){return c.month===m;}));
+      return '<tr style="cursor:pointer'+(curM===m?';background:rgba(52,152,219,.08)':'')+'" title="Click to filter this month" onclick="cgSetMonth(\''+m+'\')"><td style="font-weight:700">'+_rvMonthLabel(m)+'</td>'
+        +'<td style="text-align:right;color:var(--green);font-weight:700">'+_rvMoney(x.pay)+'</td><td style="text-align:right;color:#f39c12;font-weight:700">'+_rvMoney(x.giv)+'</td>'
+        +'<td style="text-align:right;font-weight:800;color:'+(x.profit<0?'var(--red)':'#3498db')+'">'+money(x.profit)+'</td></tr>';
+    }).join('');
+    var T=cgSums(_CG);
+    mb.innerHTML+='<tr style="font-weight:800"><td>TOTAL</td><td style="text-align:right;color:var(--green)">'+_rvMoney(T.pay)+'</td><td style="text-align:right;color:#f39c12">'+_rvMoney(T.giv)+'</td><td style="text-align:right;color:'+(T.profit<0?'var(--red)':'#3498db')+'">'+money(T.profit)+'</td></tr>';
+  }
+
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3)">'+(_CG.length?'No entries match the filters':'No entries yet — click “Add Entry”')+'</td></tr>';
+    return;
+  }
+  body.innerHTML=rows.map(function(c,i){
+    var pay=c.type==='payout';
+    var badge='<span style="background:'+(pay?'rgba(46,204,113,.15);color:var(--green)':'rgba(243,156,18,.15);color:#f39c12')+';padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap">'+(pay?'PAYOUT':'GIVEN')+'</span>';
+    return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+_rvDate(c.date)+'</td><td>'+badge+'</td>'
+      +'<td style="font-weight:700">'+_rvEsc(c.person||'—')+'</td>'
+      +'<td style="max-width:360px;white-space:pre-wrap;word-break:break-word">'+(c.note?_rvEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</td>'
+      +'<td style="text-align:right;font-weight:800;color:'+(pay?'var(--green)':'#f39c12')+'">'+_rvMoney(c.amount)+'</td>'
+      +'<td style="white-space:nowrap;text-align:right"><span class="material-icons-round" style="font-size:19px;cursor:pointer;color:var(--text3);margin-right:6px" title="Edit" onclick="cgOpenModal(\''+c.id+'\')">edit</span>'
+      +'<span class="material-icons-round" style="font-size:19px;cursor:pointer;color:var(--red)" title="Delete" onclick="cgDelete(\''+c.id+'\')">delete</span></td></tr>';
+  }).join('');
+}
+
+function cgTypeStyle(){
+  var pay=document.getElementById('cg-type-payout').checked;
+  document.getElementById('cg-type-given-lbl').style.borderColor=pay?'var(--border2)':'#f39c12';
+  document.getElementById('cg-type-payout-lbl').style.borderColor=pay?'var(--green)':'var(--border2)';
+  document.getElementById('cg-person-lbl').textContent=pay?'Received From':'Given To *';
+}
+function cgOpenModal(id){
+  if(_blockIfViewOnly()) return;
+  if(!window.ACTIVE_DB){ toast('Select a finance company first','error'); return; }
+  var c=id?_CG.find(function(x){return x.id===id;}):null;
+  document.getElementById('cg-id').value=c?c.id:'';
+  document.getElementById('cg-modal-title').textContent=c?'Edit Cash Entry':'Add Cash Entry';
+  document.getElementById('cg-date').value=c?c.date:_rvToday();
+  document.getElementById('cg-amount').value=c&&c.amount!==''?c.amount:'';
+  document.getElementById('cg-person-in').value=c?(c.person||''):'';
+  document.getElementById('cg-note').value=c?(c.note||''):'';
+  var pay=c&&c.type==='payout';
+  document.getElementById('cg-type-payout').checked=!!pay; document.getElementById('cg-type-given').checked=!pay;
+  cgTypeStyle();
+  document.getElementById('cg-modal').style.display='flex';
+  setTimeout(function(){ document.getElementById('cg-person-in').focus(); },50);
+}
+function cgCloseModal(){ document.getElementById('cg-modal').style.display='none'; }
+function cgSave(){
+  if(_blockIfViewOnly()) return;
+  if(!_cgRef){ toast('Select a finance company first','error'); return; }
+  var type=document.getElementById('cg-type-payout').checked?'payout':'given';
+  var amount=_rvN(_rvV('cg-amount')), person=_rvV('cg-person-in'), date=_rvV('cg-date')||_rvToday();
+  if(!(amount>0)){ toast('Enter the amount','warning'); return; }
+  if(type==='given' && !person){ toast('Enter who the money was given to','warning'); return; }
+  var fields={type:type, date:date, month:date.slice(0,7), person:person, amount:amount, note:_rvV('cg-note'), updatedAt:new Date().toISOString()};
+  var id=_rvV('cg-id'), isNew=!id;
+  if(isNew){ id='cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); }
+  var btn=document.getElementById('cg-save-btn'); btn.disabled=true;
+  (isNew?_cgRef.child(id).set(fields):_cgRef.child(id).update(fields)).then(function(){
+    cgCloseModal(); toast(isNew?'Entry added':'Entry updated');
+    try{ addAuditLog('LEDGER',(isNew?'Added ':'Edited ')+_cgTypeName(type).toLowerCase()+' entry: '+_rvMoney(amount)+(person?' — '+person:''),_rvRole(),{id:id}); }catch(e){}
+  }).catch(function(e){ toast('Could not save — '+e.message,'error'); }).then(function(){ btn.disabled=false; });
+}
+function cgDelete(id){
+  if(_blockIfViewOnly()) return;
+  var c=_CG.find(function(x){return x.id===id;}); if(!c) return;
+  if(!confirm('Delete this '+_cgTypeName(c.type).toLowerCase()+' entry of '+_rvMoney(c.amount)+(c.person?' ('+c.person+')':'')+'?')) return;
+  _cgRef.child(id).remove().then(function(){
+    toast('Entry deleted');
+    try{ addAuditLog('LEDGER','Deleted '+_cgTypeName(c.type).toLowerCase()+' entry: '+_rvMoney(c.amount)+(c.person?' — '+c.person:''),_rvRole(),{id:id}); }catch(e){}
+  }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
+}
+function cgExport(){
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded','error'); return; }
+  var rows=cgFiltered(); if(!rows.length){ toast('Nothing to export','warning'); return; }
+  var aoa=[['Date','Type','Person','Amount','Note']];
+  rows.forEach(function(c){ aoa.push([c.date||'',_cgTypeName(c.type),c.person||'',_rvN(c.amount),c.note||'']); });
+  var S=cgSums(rows);
+  aoa.push([]); aoa.push(['','','Total Payout',S.pay]); aoa.push(['','','Total Money Given',S.giv]); aoa.push(['','','Profit',S.profit]);
+  var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:12},{wch:13},{wch:22},{wch:12},{wch:50}];
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Cash Ledger');
+  XLSX.writeFile(wb,'Cash_Ledger_'+_rvToday()+'.xlsx');
+}
+</script>
 <script>
 /* ===================== SEIZURE LIST ===================== */
 var SZ_COLS=[
