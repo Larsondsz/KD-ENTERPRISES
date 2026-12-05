@@ -4007,7 +4007,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
   <div class="stats-grid" id="cg-stats" style="margin-bottom:18px"></div>
   <div class="list-controls" style="flex-wrap:wrap;gap:8px">
-    <input type="text" id="cg-q" class="filter-btn" placeholder="Search person / note / amount…" style="width:300px;max-width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:6px 12px;color:var(--text);outline:none;" oninput="renderCashLedger()">
+    <input type="text" id="cg-q" class="filter-btn" placeholder="Search person / customer / LAN / receipt / note…" style="width:300px;max-width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:6px 12px;color:var(--text);outline:none;" oninput="renderCashLedger()">
     <select class="filter-select" id="cg-month" onchange="renderCashLedger()"><option value="">All Months</option></select>
     <select class="filter-select" id="cg-person" onchange="renderCashLedger()"><option value="">All People</option></select>
     <button class="top-btn" onclick="cgClearFilters()">Clear</button>
@@ -4023,7 +4023,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div style="font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);margin:0 0 8px">Entries</div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>#</th><th>Date</th><th>Person</th><th>Note</th><th style="text-align:right">Payout ₹</th><th style="text-align:right">Money Given ₹</th><th style="text-align:right">Profit ₹</th><th style="width:90px"></th></tr></thead>
+      <thead><tr><th>#</th><th>Date</th><th>Person</th><th>Customer</th><th>LAN No.</th><th>Receipt</th><th>Note</th><th style="text-align:right">Payout ₹</th><th style="text-align:right">Money Given ₹</th><th style="text-align:right">Profit ₹</th><th style="width:90px"></th></tr></thead>
       <tbody id="cg-tbody"></tbody>
       <tfoot id="cg-tfoot"></tfoot>
     </table>
@@ -4037,6 +4037,10 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
       <div class="form-field"><label>Date</label><input type="date" id="cg-date"></div>
       <div class="form-field"><label>Given To *</label><input type="text" id="cg-person-in" list="cg-person-list" placeholder="Person name"><datalist id="cg-person-list"></datalist></div>
+      <div class="form-field"><label>Receipt Number</label><input type="text" id="cg-rcpt-no" placeholder="Receipt no."></div>
+      <div class="form-field"><label>Receipt Date</label><input type="date" id="cg-rcpt-date"></div>
+      <div class="form-field"><label>LAN Number</label><input type="text" id="cg-lan" placeholder="Loan / LAN no." onchange="cgAutofill()"></div>
+      <div class="form-field"><label>Customer Name</label><input type="text" id="cg-cust" placeholder="Customer name"></div>
       <div class="form-field"><label>Actual Payout ₹</label><input type="number" id="cg-payout" min="0" step="any" placeholder="0" oninput="cgCalc()"></div>
       <div class="form-field"><label>Money Given ₹</label><input type="number" id="cg-given" min="0" step="any" placeholder="0" oninput="cgCalc()"></div>
       <div class="form-field" style="grid-column:1/-1"><label>Profit ₹ (auto = Payout − Money Given)</label><input type="text" id="cg-profit" readonly style="font-weight:800" value="₹0"></div>
@@ -19411,7 +19415,7 @@ function cgFiltered(){
   return _CG.filter(function(c){
     if(m && c.month!==m) return false;
     if(p && (c.person||'').trim()!==p) return false;
-    if(q){ var a=cgAmts(c); if([c.person,c.note,a.pay,a.giv,a.profit].join(' ').toLowerCase().indexOf(q)<0) return false; }
+    if(q){ var a=cgAmts(c); if([c.person,c.customer,c.lan,c.receiptNo,c.note,a.pay,a.giv,a.profit].join(' ').toLowerCase().indexOf(q)<0) return false; }
     return true;
   }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||'') || (b.createdAt||'').localeCompare(a.createdAt||''); });
 }
@@ -19455,21 +19459,23 @@ function renderCashLedger(){
 
   var foot=document.getElementById('cg-tfoot');
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text3)">'+(_CG.length?'No entries match the filters':'No entries yet — click “Add Entry”')+'</td></tr>';
+    body.innerHTML='<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text3)">'+(_CG.length?'No entries match the filters':'No entries yet — click “Add Entry”')+'</td></tr>';
     foot.innerHTML=''; return;
   }
   body.innerHTML=rows.map(function(c,i){
     var a=cgAmts(c);
     return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+_rvDate(c.date)+'</td>'
       +'<td style="font-weight:700">'+_rvEsc(c.person||'—')+'</td>'
-      +'<td style="max-width:320px;white-space:pre-wrap;word-break:break-word">'+(c.note?_rvEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</td>'
+      +'<td>'+_rvEsc(c.customer||'—')+'</td><td style="white-space:nowrap">'+_rvEsc(c.lan||'—')+'</td>'
+      +'<td style="white-space:nowrap">'+(c.receiptNo||c.receiptDate?'<div style="font-weight:700">'+_rvEsc(c.receiptNo||'—')+'</div><div style="font-size:11px;color:var(--text3)">'+(c.receiptDate?_rvDate(c.receiptDate):'')+'</div>':'—')+'</td>'
+      +'<td style="max-width:300px;white-space:pre-wrap;word-break:break-word">'+(c.note?_rvEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</td>'
       +'<td style="text-align:right;font-weight:700;color:#3498db">'+_rvMoney(a.pay)+'</td>'
       +'<td style="text-align:right;font-weight:700;color:#f39c12">'+_rvMoney(a.giv)+'</td>'
       +'<td style="text-align:right;font-weight:800;color:'+_cgProfitColor(a.profit)+'">'+_cgSigned(a.profit)+'</td>'
       +'<td style="white-space:nowrap;text-align:right"><span class="material-icons-round" style="font-size:19px;cursor:pointer;color:var(--text3);margin-right:6px" title="Edit" onclick="cgOpenModal(\''+c.id+'\')">edit</span>'
       +'<span class="material-icons-round" style="font-size:19px;cursor:pointer;color:var(--red)" title="Delete" onclick="cgDelete(\''+c.id+'\')">delete</span></td></tr>';
   }).join('');
-  foot.innerHTML='<tr style="font-weight:800"><td colspan="4" style="text-align:right">TOTAL ('+rows.length+')</td>'
+  foot.innerHTML='<tr style="font-weight:800"><td colspan="7" style="text-align:right">TOTAL ('+rows.length+')</td>'
     +'<td style="text-align:right;color:#3498db">'+_rvMoney(S.pay)+'</td><td style="text-align:right;color:#f39c12">'+_rvMoney(S.giv)+'</td>'
     +'<td style="text-align:right;color:'+_cgProfitColor(S.profit)+'">'+_cgSigned(S.profit)+'</td><td></td></tr>';
 }
@@ -19489,9 +19495,21 @@ function cgOpenModal(id){
   document.getElementById('cg-payout').value=a&&a.pay?a.pay:'';
   document.getElementById('cg-given').value=a&&a.giv?a.giv:'';
   document.getElementById('cg-note').value=c?(c.note||''):'';
+  document.getElementById('cg-rcpt-no').value=c?(c.receiptNo||''):'';
+  document.getElementById('cg-rcpt-date').value=c?(c.receiptDate||''):'';
+  document.getElementById('cg-lan').value=c?(c.lan||''):'';
+  document.getElementById('cg-cust').value=c?(c.customer||''):'';
   cgCalc();
   document.getElementById('cg-modal').style.display='flex';
   setTimeout(function(){ document.getElementById('cg-person-in').focus(); },50);
+}
+/* typing a LAN number that exists in allocation data / Seizure List fills the customer name */
+function cgAutofill(){
+  try{
+    var v=_rvV('cg-lan'); if(!v || _rvV('cg-cust')) return;
+    var hits=(typeof _rvSearch==='function')?_rvSearch(v,1,'loan'):[];
+    for(var i=0;i<hits.length;i++){ if(hits[i].customer){ document.getElementById('cg-cust').value=hits[i].customer; return; } }
+  }catch(e){}
 }
 function cgCloseModal(){ document.getElementById('cg-modal').style.display='none'; }
 function cgSave(){
@@ -19501,7 +19519,7 @@ function cgSave(){
   var pay=_rvN(_rvV('cg-payout')), giv=_rvN(_rvV('cg-given'));
   if(!person){ toast('Enter who the money was given to','warning'); return; }
   if(!(pay>0) && !(giv>0)){ toast('Enter the payout and / or money given','warning'); return; }
-  var fields={date:date, month:date.slice(0,7), person:person, payout:pay, given:giv, profit:pay-giv, note:_rvV('cg-note'), updatedAt:new Date().toISOString(), type:null, amount:null};
+  var fields={date:date, month:date.slice(0,7), person:person, payout:pay, given:giv, profit:pay-giv, note:_rvV('cg-note'), receiptNo:_rvV('cg-rcpt-no'), receiptDate:_rvV('cg-rcpt-date'), lan:_rvV('cg-lan'), customer:_rvV('cg-cust'), updatedAt:new Date().toISOString(), type:null, amount:null};
   var id=_rvV('cg-id'), isNew=!id;
   if(isNew){ id='cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); delete fields.type; delete fields.amount; }
   var btn=document.getElementById('cg-save-btn'); btn.disabled=true;
@@ -19522,11 +19540,11 @@ function cgDelete(id){
 function cgExport(){
   if(typeof XLSX==='undefined'){ toast('Excel library not loaded','error'); return; }
   var rows=cgFiltered(); if(!rows.length){ toast('Nothing to export','warning'); return; }
-  var aoa=[['Date','Person','Note','Actual Payout','Money Given','Profit']];
-  rows.forEach(function(c){ var a=cgAmts(c); aoa.push([c.date||'',c.person||'',c.note||'',a.pay,a.giv,a.profit]); });
+  var aoa=[['Date','Person','Customer Name','LAN No','Receipt No','Receipt Date','Note','Actual Payout','Money Given','Profit']];
+  rows.forEach(function(c){ var a=cgAmts(c); aoa.push([c.date||'',c.person||'',c.customer||'',c.lan||'',c.receiptNo||'',c.receiptDate||'',c.note||'',a.pay,a.giv,a.profit]); });
   var S=cgSums(rows);
-  aoa.push([]); aoa.push(['','','TOTAL',S.pay,S.giv,S.profit]);
-  var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:12},{wch:22},{wch:46},{wch:14},{wch:14},{wch:12}];
+  aoa.push([]); aoa.push(['','','','','','','TOTAL',S.pay,S.giv,S.profit]);
+  var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:12},{wch:20},{wch:24},{wch:14},{wch:14},{wch:13},{wch:40},{wch:14},{wch:14},{wch:12}];
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Cash Ledger');
   XLSX.writeFile(wb,'Cash_Ledger_'+_rvToday()+'.xlsx');
 }
