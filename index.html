@@ -3008,6 +3008,10 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <span class="material-icons-round mi">list_alt</span>Accounts
     <span class="nav-badge" id="records-badge">0</span>
   </div>
+  <div class="nav-item" onclick="showPage('seizure-list')">
+    <span class="material-icons-round mi">gavel</span>Seizure List
+    <span class="nav-badge" id="sz-nav-badge">0</span>
+  </div>
   <div class="nav-item" onclick="showPage('followups')">
     <span class="material-icons-round mi">event</span>Follow-ups
     <span class="nav-badge" id="fu-nav-badge">0</span>
@@ -3391,6 +3395,35 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 </div>
 
 <!-- ===== FOLLOW-UPS ===== -->
+<!-- ===== SEIZURE LIST ===== -->
+<div id="page-seizure-list" class="page fp-light">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Seizure List</div>
+      <div class="page-sub">Upload the seizure Excel — columns are auto-detected and arranged in one standard format.</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="top-btn" onclick="szExport()"><span class="material-icons-round mi">download</span>Download Excel</button>
+      <button class="top-btn" onclick="szClearAll()"><span class="material-icons-round mi">delete_sweep</span>Clear All</button>
+      <button class="top-btn accent" onclick="document.getElementById('sz-file').click()"><span class="material-icons-round mi">upload_file</span>Upload Excel</button>
+      <input type="file" id="sz-file" accept=".xlsx,.xls,.xlsm,.csv" multiple style="display:none" onchange="szImport(this.files);this.value=''">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px">
+    <div class="stat-card" style="margin:0"><div class="label">Total Seized</div><div class="value" id="sz-s-total" style="font-size:22px">0</div><div class="sub">Vehicles in list</div><span class="material-icons-round icon">gavel</span></div>
+    <div class="stat-card" style="margin:0"><div class="label">Total POS</div><div class="value" id="sz-s-pos" style="font-size:22px">₹0</div><div class="sub">Principal outstanding</div><span class="material-icons-round icon">account_balance</span></div>
+    <div class="stat-card" style="margin:0"><div class="label">Finance Companies</div><div class="value" id="sz-s-fin" style="font-size:22px">0</div><div class="sub" id="sz-s-files">0 file(s)</div><span class="material-icons-round icon">business</span></div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <input id="sz-search" class="form-input" placeholder="Search loan no, name, vehicle no, chassis…" oninput="renderSeizureList()" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px">
+    <select id="sz-fin" onchange="renderSeizureList()" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px"><option value="">All finance</option></select>
+  </div>
+  <div id="sz-drop" onclick="document.getElementById('sz-file').click()" style="border:2px dashed #cbd5e1;border-radius:12px;padding:22px;text-align:center;cursor:pointer;margin-bottom:14px;color:#64748b">
+    <span class="material-icons-round" style="font-size:30px">cloud_upload</span><div style="font-weight:700;color:#0f172a">Drop seizure Excel here or click to browse</div><div style="font-size:12px">CSV · XLSX · XLSM · XLS — any column order, header row is found automatically</div>
+  </div>
+  <div class="fp-table-wrap" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px"><table class="fp-table" id="sz-table"></table></div>
+</div>
+
 <div id="page-followups" class="page">
   <div class="page-header">
     <div>
@@ -10696,6 +10729,7 @@ function showPage(name){
   if(name==='audit-log') { if(typeof renderAuditLog==='function') renderAuditLog(); }
   if(name==='attendance') { if(typeof renderAttendancePage==='function') renderAttendancePage(); }
   if(name==='funding-panel') { if(typeof renderFundingPanel==='function') renderFundingPanel(); }
+  if(name==='seizure-list') { if(typeof renderSeizureList==='function') renderSeizureList(); }
   if(name==='receipt-cases') { if(typeof renderReceiptCases==='function') renderReceiptCases(); }
   if(name==='repo-vehicles') { if(typeof renderRepoVehicles==='function') renderRepoVehicles(); }
   if(name==='cibil') { if(typeof refreshCibilStats==='function') refreshCibilStats(); }
@@ -19110,5 +19144,196 @@ function rvpQuickDone(inp){
 })();
 </script>
 
+<script>
+/* ===================== SEIZURE LIST ===================== */
+var SZ_COLS=[
+ {k:'loan',l:'Loan No',m:['loan no','loan number','loanno','agreement no','agreement number','agmt no','agreement','contract no','account no','acc no','a/c no','lan','loan id','proposal no']},
+ {k:'name',l:'Customer Name',m:['customer name','cust name','borrower name','borrower','name of customer','customer','party name','hirer name','hirer','applicant name','name']},
+ {k:'vehicle',l:'Vehicle No',m:['vehicle no','vehicle number','registration no','registration number','reg no','regn no','rc no','veh no','vehicle reg no','registration','reg number','vehicle registration']},
+ {k:'model',l:'Make / Model',m:['make model','make/model','model','make','asset','asset description','vehicle model','product','vehicle make','asset model','vehicle']},
+ {k:'chassis',l:'Chassis No',m:['chassis no','chassis number','chasis no','chassis','chasis']},
+ {k:'engine',l:'Engine No',m:['engine no','engine number','engine']},
+ {k:'finance',l:'Finance',m:['finance','finance company','financer','financier','bank','company','nbfc','lender']},
+ {k:'branch',l:'Branch',m:['branch','branch name','location','city','area','state']},
+ {k:'pos',l:'POS',m:['pos','principal outstanding','principle outstanding','principal os','pos amount','outstanding','total outstanding','os amount','tos','total due']},
+ {k:'emi',l:'EMI',m:['emi','emi amount','installment','instalment','emi amt']},
+ {k:'bucket',l:'Bucket',m:['bucket','dpd','bkt','dpd bucket','overdue days']},
+ {k:'date',l:'Seizure Date',m:['seizure date','seized date','repo date','repossession date','date of seizure','date of repo','seizing date','date']},
+ {k:'yard',l:'Yard / Parking',m:['yard','yard name','parking','parking yard','yard location','stock yard','godown']},
+ {k:'agency',l:'Agency',m:['agency','agency name','repo agency','seizing agency','agent','executive','fe name','field executive']},
+ {k:'status',l:'Status',m:['status','vehicle status','current status','stage']},
+ {k:'remarks',l:'Remarks',m:['remarks','remark','comments','comment','notes','note']}
+];
+var _SZ=[], _szPath='', _szRef=null;
+function _szNorm(h){ return String(h==null?'':h).toLowerCase().replace(/[_\-.:#]/g,' ').replace(/\s+/g,' ').trim(); }
+function _szEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function _szNum(v){ if(typeof v==='number') return v; var n=parseFloat(String(v||'').replace(/[₹,\s]/g,'')); return isNaN(n)?0:n; }
+function _szMoney(n){ return '₹'+(n||0).toLocaleString('en-IN',{maximumFractionDigits:0}); }
+function _szKey(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function _szDate(v){
+  if(v==null||v==='') return '';
+  if(v instanceof Date && !isNaN(v)) return v.toLocaleDateString('en-GB');
+  if(typeof v==='number' && v>20000 && v<80000){ var d=new Date(Math.round((v-25569)*864e5)); return d.toLocaleDateString('en-GB'); }
+  return String(v).trim();
+}
+function _szMapHeaders(headers){
+  var map={}, used={};
+  // pass 1 exact, pass 2 contains
+  [0,1].forEach(function(pass){
+    SZ_COLS.forEach(function(c){
+      if(map[c.k]!=null) return;
+      for(var mi=0;mi<c.m.length;mi++){
+        for(var i=0;i<headers.length;i++){
+          if(used[i]) continue; var h=_szNorm(headers[i]); if(!h) continue;
+          var hit= pass===0 ? h===c.m[mi] : (c.m[mi].length>3 && (h.indexOf(c.m[mi])>=0));
+          if(hit){ map[c.k]=i; used[i]=1; return; }
+        }
+      }
+    });
+  });
+  return {map:map, used:used};
+}
+function _szFindHeaderRow(rows){
+  var best=0, bestScore=-1;
+  for(var r=0;r<Math.min(rows.length,25);r++){
+    var row=rows[r]||[], score=0;
+    row.forEach(function(c){ var h=_szNorm(c); if(!h) return;
+      SZ_COLS.forEach(function(col){ if(col.m.indexOf(h)>=0) score+=3; else if(col.m.some(function(m){return m.length>3&&h.indexOf(m)>=0;})) score+=1; });
+    });
+    if(score>bestScore){ bestScore=score; best=r; }
+  }
+  return best;
+}
+function _szFinanceFromFile(fn){ return String(fn||'').replace(/\.[^.]+$/,'').replace(/[_\-]+/g,' ').split(' ')[0].toUpperCase(); }
+
+function szEnsureListener(){
+  try{
+    if(typeof _rtdb==='undefined'||!_rtdb||!window.ACTIVE_DB) return;
+    var p=_fbPath('seizure_list'); if(p===_szPath) return;
+    if(_szRef){ try{_szRef.off();}catch(e){} }
+    _szPath=p; _SZ=[]; _szRef=_rtdb.ref(p);
+    _szRef.on('value',function(snap){
+      var v=snap.val()||{}; _SZ=Object.keys(v).map(function(k){var o=v[k]||{}; o.id=k; return o;});
+      szBadge(); var pg=document.getElementById('page-seizure-list'); if(pg&&pg.classList.contains('active')) renderSeizureList();
+    },function(e){ console.error('seizure_list sync',e); });
+  }catch(e){ console.error(e); }
+}
+setInterval(szEnsureListener,1500);
+function szBadge(){ var b=document.getElementById('sz-nav-badge'); if(b) b.textContent=_SZ.length; }
+
+function szImport(files){
+  if(!files||!files.length) return;
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded','error'); return; }
+  szEnsureListener();
+  var total=0, updated=0, pending=files.length, updates={};
+  var existing={}; _SZ.forEach(function(r){ var k=_szKey(r.loan)||_szKey(r.vehicle); if(k) existing[k]=r.id; });
+  Array.prototype.forEach.call(files,function(file){
+    var fr=new FileReader();
+    fr.onload=function(e){
+      try{
+        var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+        wb.SheetNames.forEach(function(sn){
+          var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+          if(!rows.length) return;
+          var hr=_szFindHeaderRow(rows), headers=rows[hr]||[];
+          var mm=_szMapHeaders(headers), map=mm.map;
+          if(map.loan==null && map.vehicle==null && map.name==null) return; // not a data sheet
+          for(var r=hr+1;r<rows.length;r++){
+            var row=rows[r]; if(!row||!row.some(function(c){return String(c).trim()!=='';})) continue;
+            var o={};
+            SZ_COLS.forEach(function(c){ var i=map[c.k]; var v=i==null?'':row[i];
+              if(c.k==='pos'||c.k==='emi') o[c.k]=_szNum(v);
+              else if(c.k==='date') o[c.k]=_szDate(v);
+              else o[c.k]=(v instanceof Date)?_szDate(v):String(v==null?'':v).trim();
+            });
+            if(!o.loan && !o.vehicle && !o.name) continue;
+            if(o.vehicle) o.vehicle=o.vehicle.toUpperCase().replace(/\s+/g,'');
+            if(!o.finance) o.finance=_szFinanceFromFile(file.name);
+            var extra={}; headers.forEach(function(h,i){ if(!mm.used[i] && String(h).trim() && String(row[i]).trim()!=='') extra[String(h).trim().replace(/[.#$\/\[\]]/g,' ')]=(row[i] instanceof Date)?_szDate(row[i]):String(row[i]); });
+            if(Object.keys(extra).length) o.extra=extra;
+            o.file=file.name; o.importedAt=Date.now();
+            var key=_szKey(o.loan)||_szKey(o.vehicle);
+            var id=(key&&existing[key])||null;
+            if(id) updated++; else { id='sz'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); if(key) existing[key]=id; }
+            updates[id]=o; total++;
+          }
+        });
+      }catch(err){ console.error(err); toast('Could not read '+file.name,'error'); }
+      if(--pending===0) _szCommit(updates,total,updated);
+    };
+    fr.readAsArrayBuffer(file);
+  });
+}
+function _szCommit(updates,total,updated){
+  if(!total){ toast('No seizure rows found — check the file has a header row','warning'); return; }
+  Object.keys(updates).forEach(function(id){ var o=updates[id]; o.id=id; var i=_SZ.findIndex(function(x){return x.id===id;}); if(i>=0) _SZ[i]=o; else _SZ.push(o); });
+  renderSeizureList(); szBadge();
+  if(_szRef){ var clean={}; Object.keys(updates).forEach(function(id){ var c=Object.assign({},updates[id]); delete c.id; clean[id]=c; });
+    _szRef.update(clean).then(function(){ toast(total+' seizure row(s) imported'+(updated?' ('+updated+' updated)':''),'success'); })
+      .catch(function(e){ console.error(e); toast('Saved locally, sync failed','warning'); });
+  } else toast(total+' seizure row(s) imported','success');
+}
+function szFiltered(){
+  var q=_szNorm((document.getElementById('sz-search')||{}).value||''), f=(document.getElementById('sz-fin')||{}).value||'';
+  return _SZ.filter(function(r){
+    if(f && r.finance!==f) return false;
+    if(!q) return true;
+    return [r.loan,r.name,r.vehicle,r.chassis,r.engine,r.model,r.yard,r.agency,r.branch].join(' ').toLowerCase().indexOf(q)>=0;
+  }).sort(function(a,b){ return (b.importedAt||0)-(a.importedAt||0); });
+}
+function renderSeizureList(){
+  szEnsureListener();
+  var fins=[]; _SZ.forEach(function(r){ if(r.finance && fins.indexOf(r.finance)<0) fins.push(r.finance); }); fins.sort();
+  var sel=document.getElementById('sz-fin'); if(sel){ var cur=sel.value; sel.innerHTML='<option value="">All finance</option>'+fins.map(function(f){return '<option'+(f===cur?' selected':'')+'>'+_szEsc(f)+'</option>';}).join(''); }
+  var list=szFiltered();
+  var files={}; _SZ.forEach(function(r){ if(r.file) files[r.file]=1; });
+  document.getElementById('sz-s-total').textContent=list.length.toLocaleString('en-IN');
+  document.getElementById('sz-s-pos').textContent=_szMoney(list.reduce(function(s,r){return s+(+r.pos||0);},0));
+  document.getElementById('sz-s-fin').textContent=fins.length;
+  document.getElementById('sz-s-files').textContent=Object.keys(files).length+' file(s)';
+  var cols=SZ_COLS.filter(function(c){ return _SZ.some(function(r){ return r[c.k]!=null && r[c.k]!=='' && r[c.k]!==0; }); });
+  if(!cols.length) cols=SZ_COLS.slice(0,8);
+  var t=document.getElementById('sz-table'); if(!t) return;
+  if(!list.length){ t.innerHTML='<tr><td style="padding:30px;text-align:center;color:#64748b">No seizure records yet — upload an Excel file above.</td></tr>'; return; }
+  var h='<thead><tr><th class="ctr">#</th>'+cols.map(function(c){return '<th'+((c.k==='pos'||c.k==='emi')?' class="num"':'')+'>'+c.l+'</th>';}).join('')+'<th class="ctr"></th></tr></thead><tbody>';
+  list.slice(0,2000).forEach(function(r,i){
+    h+='<tr class="fp-r"><td class="ctr" style="color:#94a3b8">'+(i+1)+'</td>'+cols.map(function(c){
+      var v=r[c.k];
+      if(c.k==='pos'||c.k==='emi') return '<td class="num">'+(v?_szMoney(+v):'—')+'</td>';
+      if(c.k==='vehicle') return '<td style="font-weight:700;font-family:monospace">'+_szEsc(v||'—')+'</td>';
+      if(c.k==='loan') return '<td style="font-weight:600">'+_szEsc(v||'—')+'</td>';
+      return '<td>'+_szEsc(v||'—')+'</td>';
+    }).join('')+'<td class="ctr"><span class="material-icons-round" style="font-size:18px;cursor:pointer;color:#ef4444" title="Delete" onclick="szDelete(\''+r.id+'\')">delete</span></td></tr>';
+  });
+  if(list.length>2000) h+='<tr><td colspan="'+(cols.length+2)+'" style="text-align:center;color:#64748b">Showing first 2,000 of '+list.length+' — use search to narrow down, or Download Excel for all.</td></tr>';
+  t.innerHTML=h+'</tbody>';
+}
+function szDelete(id){
+  if(!confirm('Delete this seizure record?')) return;
+  _SZ=_SZ.filter(function(r){return r.id!==id;}); renderSeizureList(); szBadge();
+  if(_szRef) _szRef.child(id).remove();
+}
+function szClearAll(){
+  if(!_SZ.length) return;
+  if(!confirm('Delete ALL '+_SZ.length+' seizure records for this finance workspace?')) return;
+  _SZ=[]; renderSeizureList(); szBadge(); if(_szRef) _szRef.remove(); toast('Seizure list cleared','success');
+}
+function szExport(){
+  var list=szFiltered(); if(!list.length){ toast('Nothing to export','warning'); return; }
+  var extraKeys=[]; list.forEach(function(r){ Object.keys(r.extra||{}).forEach(function(k){ if(extraKeys.indexOf(k)<0) extraKeys.push(k); }); });
+  var aoa=[['S.No'].concat(SZ_COLS.map(function(c){return c.l;}),extraKeys,['Source File'])];
+  list.forEach(function(r,i){ aoa.push([i+1].concat(SZ_COLS.map(function(c){return r[c.k]==null?'':r[c.k];}),extraKeys.map(function(k){return (r.extra||{})[k]||'';}),[r.file||''])); });
+  var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=aoa[0].map(function(h){return {wch:Math.max(10,String(h).length+4)};});
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Seizure List');
+  XLSX.writeFile(wb,'Seizure_List_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+(function(){
+  var d=document.getElementById('sz-drop'); if(!d) return;
+  d.addEventListener('dragover',function(e){e.preventDefault();d.style.borderColor='#16a34a';});
+  d.addEventListener('dragleave',function(){d.style.borderColor='#cbd5e1';});
+  d.addEventListener('drop',function(e){e.preventDefault();d.style.borderColor='#cbd5e1';szImport(e.dataTransfer.files);});
+})();
+
+</script>
 </body>
 </html>
