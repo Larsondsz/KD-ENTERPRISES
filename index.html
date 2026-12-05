@@ -18802,17 +18802,118 @@ function rvTypeStyle(){
   document.getElementById('rv-type-repo-lbl').style.borderColor=repo?'var(--green)':'var(--border2)';
   document.getElementById('rv-type-out-lbl').style.borderColor=repo?'var(--border2)':'#f39c12';
 }
+/* ---------- search while typing (vehicle no / loan no / customer name) : Seizure List + allocation data ---------- */
+function _rvNorm(s){ return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,''); }
+function _rvClean(v){ v=String(v==null?'':v).trim(); return /^(null|nan|none|n\/a|na|-)$/i.test(v)?'':v; }
+function _rvEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function _rvPickHdr(hn,cc,m,c){
+  var idx=-1,i,a;
+  for(a=0;a<m.length&&idx<0;a++){ i=hn.indexOf(m[a]); if(i>=0) idx=i; }
+  for(a=0;a<c.length&&idx<0;a++){ for(i=0;i<hn.length;i++){ if(hn[i].indexOf(c[a])>=0){ idx=i; break; } } }
+  return idx>=0?cc.v[idx]:'';
+}
+function _rvFromSeizure(r){
+  var cc=_szCells(r), hn=cc.h.map(_szNorm), sm=_szSummary(cc);
+  return {src:'Seizure List', tag:r.finance||'', customer:_rvClean(sm[0]), loan:_rvClean(sm[1]), vehicle:_rvClean(sm[2]), model:_rvClean(sm[3]),
+    chassis:_rvClean(_rvPickHdr(hn,cc,['chassis no','chassis number','chasis no','chasisno','chassisno','chassis','chasis'],['chassis','chasis'])),
+    engine:_rvClean(_rvPickHdr(hn,cc,['engine no','engineno','engine number','engine'],['engine'])),
+    bucket:_rvClean(_rvPickHdr(hn,cc,['bucket','bkt','dpd bucket'],[]))};
+}
+function _rvFromRec(x){
+  return {src:'Allocation data', tag:'', customer:_rvClean(getCust(x)), loan:_rvClean(getLoan(x)), vehicle:_rvClean(getVehicle(x)), model:_rvClean(getProduct(x)),
+    chassis:_rvClean(getChassis(x)), engine:_rvClean(getEngine(x)), bucket:_rvClean(getBucket(x))};
+}
+/* field = 'loan' | 'vehicle' for an exact match on that field; otherwise a "contains" search over vehicle, loan, customer, chassis, engine */
+function _rvSearch(q,limit,field){
+  var nq=_rvNorm(q); if(nq.length<(field?1:2)) return [];
+  var out=[], seen={};
+  var test=function(o){
+    var f=field?[o[field]]:[o.vehicle,o.loan,o.customer,o.chassis,o.engine];
+    return f.some(function(x){ var n=_rvNorm(x); return n && (field? n===nq : n.indexOf(nq)>=0); });
+  };
+  var add=function(o){ var k=o.src+'|'+_rvNorm(o.loan)+'|'+_rvNorm(o.vehicle); if(seen[k]) return false; seen[k]=1; out.push(o); return true; };
+  var n=0, i, o;
+  var sz=(typeof _SZ!=='undefined' && _SZ)?_SZ:[];
+  for(i=0;i<sz.length && n<limit;i++){
+    var raw=_rvNorm(_szArr(sz[i].v).join(' ')+' '+(sz[i].loan||'')+' '+(sz[i].vehicle||'')+' '+(sz[i].name||''));
+    if(raw.indexOf(nq)<0) continue;
+    o=_rvFromSeizure(sz[i]); if(test(o) && add(o)) n++;
+  }
+  n=0;
+  var recs=(typeof DB!=='undefined' && DB.records)?DB.records:[];
+  for(i=0;i<recs.length && n<limit;i++){ o=_rvFromRec(recs[i]); if(test(o) && add(o)) n++; }
+  return out;
+}
+var _rvSugEl=null, _rvSugItems=[], _rvSugIdx=-1, _rvSugT=null;
+function _rvSugBox(){
+  if(!_rvSugEl){
+    _rvSugEl=document.createElement('div'); _rvSugEl.id='rv-sug';
+    _rvSugEl.style.cssText='position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:60;max-height:290px;overflow-y:auto;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none;text-transform:none;letter-spacing:0';
+  }
+  return _rvSugEl;
+}
+function rvSugHide(){ if(_rvSugEl) _rvSugEl.style.display='none'; _rvSugIdx=-1; }
+function _rvSugPaint(){
+  if(!_rvSugEl) return;
+  Array.prototype.forEach.call(_rvSugEl.querySelectorAll('[data-i]'),function(el){ el.style.background=(+el.getAttribute('data-i')===_rvSugIdx)?'var(--bg4)':'transparent'; });
+}
+function rvSugShow(inp){
+  var q=inp.value.trim(), box=_rvSugBox();
+  if(_rvNorm(q).length<2){ rvSugHide(); return; }
+  var host=inp.parentNode; host.style.position='relative'; if(box.parentNode!==host) host.appendChild(box);
+  _rvSugItems=_rvSearch(q,6); _rvSugIdx=-1;
+  if(!_rvSugItems.length){
+    box.innerHTML='<div style="padding:10px 12px;font-size:12px;opacity:.7">No matching record in the Seizure List or allocation data</div>';
+  } else {
+    box.innerHTML=_rvSugItems.map(function(o,i){
+      var badge=o.src==='Seizure List'?'rgba(34,197,94,.2);color:#16a34a':'rgba(59,130,246,.2);color:#3b82f6';
+      var line2=[o.vehicle,o.loan,o.model].filter(Boolean).join(' · ');
+      return '<div data-i="'+i+'" onmousedown="event.preventDefault();rvPickSug('+i+')" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border2)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_rvEsc(o.customer||'(no name)')+'</span>'
+        +'<span style="font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:8px;white-space:nowrap;background:'+badge+'">'+_rvEsc(o.src==='Seizure List'?('Seizure'+(o.tag?' · '+o.tag:'')):'Allocation')+'</span></div>'
+        +'<div style="font-size:11.5px;opacity:.75;margin-top:2px;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_rvEsc(line2||'—')+'</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-i]'),function(el){
+      el.onmouseover=function(){ _rvSugIdx=+el.getAttribute('data-i'); _rvSugPaint(); };
+    });
+  }
+  box.style.display='block';
+}
+function rvPickSug(i){
+  var o=_rvSugItems[i]; if(!o) return;
+  var set=function(id,val,up){ var e=document.getElementById(id); if(e && val) e.value=up?String(val).toUpperCase().replace(/\s+/g,''):val; };
+  set('rv-vehicle',o.vehicle,1); set('rv-loan',o.loan); set('rv-customer',o.customer);
+  set('rv-chassis',o.chassis,1); set('rv-engine',o.engine,1); set('rv-bucket-in',o.bucket);
+  rvSugHide(); toast('Details filled from '+o.src);
+}
+(function(){
+  ['rv-vehicle','rv-loan','rv-customer'].forEach(function(id){
+    var e=document.getElementById(id); if(!e) return;
+    e.addEventListener('input',function(){ clearTimeout(_rvSugT); _rvSugT=setTimeout(function(){ rvSugShow(e); },200); });
+    e.addEventListener('keydown',function(ev){
+      if(!_rvSugEl || _rvSugEl.style.display==='none') return;
+      if(ev.key==='ArrowDown'){ ev.preventDefault(); if(_rvSugItems.length){ _rvSugIdx=(_rvSugIdx+1)%_rvSugItems.length; _rvSugPaint(); } }
+      else if(ev.key==='ArrowUp'){ ev.preventDefault(); if(_rvSugItems.length){ _rvSugIdx=(_rvSugIdx-1+_rvSugItems.length)%_rvSugItems.length; _rvSugPaint(); } }
+      else if(ev.key==='Enter'){ if(_rvSugIdx>=0){ ev.preventDefault(); rvPickSug(_rvSugIdx); } }
+      else if(ev.key==='Escape'){ rvSugHide(); ev.stopPropagation(); }
+    });
+  });
+  document.addEventListener('mousedown',function(ev){
+    if(_rvSugEl && _rvSugEl.style.display!=='none' && !_rvSugEl.contains(ev.target) && ['rv-vehicle','rv-loan','rv-customer'].indexOf(ev.target.id)<0) rvSugHide();
+  });
+})();
 function rvAutofill(by){
-  /* pull details from the allocation records when the vehicle / loan number matches */
+  /* on leaving the field: if the number matches exactly, fill the empty boxes from allocation data / Seizure List */
   try{
-    var recs=(typeof DB!=='undefined' && DB.records)?DB.records:[]; if(!recs.length) return;
-    var key=(by==='loan'?_rvV('rv-loan'):_rvV('rv-vehicle')).toLowerCase().replace(/\s+/g,''); if(!key) return;
-    var r=recs.find(function(x){ var v=by==='loan'?getLoan(x):getVehicle(x); return String(v||'').toLowerCase().replace(/\s+/g,'')===key; });
-    if(!r) return;
-    var set=function(id,val){ var e=document.getElementById(id); if(e && !e.value.trim() && val) e.value=val; };
-    set('rv-loan',getLoan(r)); set('rv-vehicle',getVehicle(r)); set('rv-customer',getCust(r));
-    set('rv-chassis',getChassis(r)); set('rv-engine',getEngine(r)); set('rv-bucket-in',getBucket(r));
-    toast('Details filled from allocation data');
+    var v=by==='loan'?_rvV('rv-loan'):_rvV('rv-vehicle'); if(!v) return;
+    var hits=_rvSearch(v,1,by==='loan'?'loan':'vehicle'); if(!hits.length) return;
+    var set=function(id,val,up){ var e=document.getElementById(id); if(e && !e.value.trim() && val) e.value=up?String(val).toUpperCase().replace(/\s+/g,''):val; };
+    /* allocation data first, seizure list fills what is still empty */
+    hits.sort(function(a,b){ return (a.src==='Allocation data'?0:1)-(b.src==='Allocation data'?0:1); }).forEach(function(o){
+      set('rv-loan',o.loan); set('rv-vehicle',o.vehicle,1); set('rv-customer',o.customer);
+      set('rv-chassis',o.chassis,1); set('rv-engine',o.engine,1); set('rv-bucket-in',o.bucket);
+    });
+    toast('Details filled from '+hits.map(function(o){return o.src;}).join(' + '));
   }catch(e){}
 }
 function rvOpenModal(id){
@@ -18839,7 +18940,7 @@ function rvOpenModal(id){
   document.getElementById('rv-modal').style.display='flex';
   setTimeout(function(){document.getElementById('rv-vehicle').focus();},50);
 }
-function rvCloseModal(){ document.getElementById('rv-modal').style.display='none'; }
+function rvCloseModal(){ if(typeof rvSugHide==='function') rvSugHide(); document.getElementById('rv-modal').style.display='none'; }
 
 /* ---------- files ---------- */
 function rvProcessFile(file){
