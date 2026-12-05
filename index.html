@@ -3400,7 +3400,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div class="page-header">
     <div>
       <div class="page-title">Seizure List</div>
-      <div class="page-sub">Upload the seizure Excel — all columns are shown with the same names and order as in your file.</div>
+      <div class="page-sub">Upload the seizure Excel — key details are shown here; click any row to open all columns exactly as in your file.</div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="top-btn" onclick="szExport()"><span class="material-icons-round mi">download</span>Download Excel</button>
@@ -19350,7 +19350,9 @@ function renderSeizureList(){
   var list=szFiltered();
   var files={}; _SZ.forEach(function(r){ if(r.file) files[r.file]=1; });
   document.getElementById('sz-s-total').textContent=list.length.toLocaleString('en-IN');
-  document.getElementById('sz-s-pos').textContent=_szMoney(list.reduce(function(s,r){return s+(+r.pos||0);},0));
+  var posSum=list.reduce(function(s,r){return s+(+r.pos||0);},0);
+  document.getElementById('sz-s-pos').textContent=_szMoney(posSum);
+  var posCard=document.getElementById('sz-s-pos').parentNode; if(posCard) posCard.style.display=posSum>0?'':'none';
   document.getElementById('sz-s-fin').textContent=fins.length;
   document.getElementById('sz-s-files').textContent=Object.keys(files).length+' file(s)';
   var fl=document.getElementById('sz-files');
@@ -19365,17 +19367,63 @@ function renderSeizureList(){
   }
   var t=document.getElementById('sz-table'); if(!t) return;
   if(!list.length){ t.innerHTML='<tr><td style="padding:30px;text-align:center;color:#64748b">No seizure records yet — upload an Excel file above.</td></tr>'; return; }
-  var cols=szColumns(list);
-  var h='<thead><tr><th class="ctr">#</th><th>Name</th>'+cols.map(function(c){return '<th>'+_szEsc(c.l)+'</th>';}).join('')+'<th class="ctr"></th></tr></thead><tbody>';
-  list.slice(0,2000).forEach(function(r,i){
-    var cc=_szCells(r), m={}; cc.h.forEach(function(hh,j){ m[_szNorm(hh)]=cc.v[j]; });
-    h+='<tr class="fp-r"><td class="ctr" style="color:#94a3b8">'+(i+1)+'</td><td style="font-weight:700">'+_szEsc(r.finance||'')+'</td>'+cols.map(function(c){
-      var v=m[c.k]; return '<td>'+(v==null||v===''?'':_szEsc(v))+'</td>';
-    }).join('')+'<td class="ctr"><span class="material-icons-round" style="font-size:18px;cursor:pointer;color:#ef4444" title="Delete" onclick="szDelete(\''+r.id+'\')">delete</span></td></tr>';
+  var shown=list.slice(0,2000).map(function(r){ return {r:r, sm:_szSummary(_szCells(r))}; });
+  var colOn=SZ_SUM.map(function(col,k){ return col.always || shown.some(function(x){ return x.sm[k]!==''; }); });
+  var h='<thead><tr><th class="ctr">#</th><th>Name</th>'+SZ_SUM.map(function(c,k){ return colOn[k]?'<th'+(c.money?' class="num"':(c.cls==='ctr'?' class="ctr"':''))+'>'+c.l+'</th>':''; }).join('')+'<th class="ctr"></th></tr></thead><tbody>';
+  shown.forEach(function(x,i){
+    var r=x.r;
+    h+='<tr class="fp-r" style="cursor:pointer" title="Click to see all details" onclick="szOpen(\''+r.id+'\')"><td class="ctr" style="color:#94a3b8">'+(i+1)+'</td><td style="font-weight:700">'+_szEsc(r.finance||'')+'</td>'+SZ_SUM.map(function(c,k){
+      if(!colOn[k]) return '';
+      var v=x.sm[k];
+      if(c.money){ var n=_szNum(v); return '<td class="num">'+(n?_szMoney(n):'—')+'</td>'; }
+      if(c.cls==='veh') return '<td style="font-weight:700;font-family:monospace">'+_szEsc(v||'—')+'</td>';
+      if(c.l==='Loan No') return '<td style="font-weight:600">'+_szEsc(v||'—')+'</td>';
+      if(c.cls==='ctr') return '<td class="ctr" style="font-weight:700">'+_szEsc(v||'—')+'</td>';
+      return '<td>'+_szEsc(v||'—')+'</td>';
+    }).join('')+'<td class="ctr"><span class="material-icons-round" style="font-size:18px;cursor:pointer;color:#ef4444" title="Delete" onclick="event.stopPropagation();szDelete(\''+r.id+'\')">delete</span></td></tr>';
   });
-  if(list.length>2000) h+='<tr><td colspan="'+(cols.length+3)+'" style="text-align:center;color:#64748b">Showing first 2,000 of '+list.length+' — use search to narrow down, or Download Excel for all.</td></tr>';
+  if(list.length>2000) h+='<tr><td colspan="'+(SZ_SUM.length+3)+'" style="text-align:center;color:#64748b">Showing first 2,000 of '+list.length+' — use search to narrow down, or Download Excel for all.</td></tr>';
   t.innerHTML=h+'</tbody>';
 }
+var SZ_SUM=[
+ {l:'Customer Name',m:['customer name','cust name','custmername','custname','borrower name','borrower','party name','customer','name'],c:['customer name','cust name','custmername','custname','borrower name'],always:1},
+ {l:'Loan No',m:['loan no','loan number','lanno','lan no','lan','loan id','agreement no','agreement number','account no'],c:['loan no','loan number','agreement no','lanno','lan no'],always:1},
+ {l:'Vehicle No',m:['vehicle no','vehicle number','registration no','registration number','reg no','regn no','veh no','vehicleno'],c:['vehicle no','vehicle number','registration no','reg no','regn no','veh no','vehicleno'],always:1,cls:'veh'},
+ {l:'Model',m:['vehiclename model','vehicle name model','make model','make/model','model','vehicle model','asset'],c:['model','vehiclename','vehicle name'],always:1},
+ {l:'Bounce',m:['bounce','bounces','bounce count','no of bounce','no of bounces','dpd','bucket','bkt'],c:['bounce'],always:1,cls:'ctr'},
+ {l:'POS',m:['pos','principal outstanding','principle outstanding','pos amount'],c:[],money:1},
+ {l:'EMI',m:['emi','emi amount','emi amt','installment','instalment'],c:[],money:1}
+];
+function _szSummary(cc){
+  var hn=cc.h.map(_szNorm), out=[];
+  SZ_SUM.forEach(function(col){
+    var idx=-1, i, a;
+    for(a=0;a<col.m.length&&idx<0;a++){ i=hn.indexOf(col.m[a]); if(i>=0) idx=i; }
+    for(a=0;a<col.c.length&&idx<0;a++){ for(i=0;i<hn.length;i++){ if(hn[i].indexOf(col.c[a])>=0){ idx=i; break; } } }
+    out.push(idx>=0?String(cc.v[idx]==null?'':cc.v[idx]):'');
+  });
+  return out;
+}
+function szOpen(id){
+  var r=null; for(var i=0;i<_SZ.length;i++){ if(_SZ[i].id===id){ r=_SZ[i]; break; } } if(!r) return;
+  var cc=_szCells(r), sm=_szSummary(cc);
+  szClose();
+  var d=document.createElement('div'); d.id='sz-modal';
+  d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.onclick=function(e){ if(e.target===d) szClose(); };
+  var rowsHtml=cc.h.map(function(hh,j){
+    var v=cc.v[j]; return '<div style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc"><div style="font-size:10.5px;font-weight:700;letter-spacing:.05em;color:#64748b;text-transform:uppercase">'+_szEsc(hh)+'</div><div style="font-size:14px;font-weight:600;color:#0f172a;word-break:break-word;margin-top:2px">'+(v===''?'—':_szEsc(v))+'</div></div>';
+  }).join('');
+  d.innerHTML='<div style="background:#fff;border-radius:16px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
+    +'<div style="display:flex;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid #e2e8f0">'
+    +'<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:800;color:#0f172a">'+_szEsc(sm[0]||'Seizure details')+'</div>'
+    +'<div style="font-size:12.5px;color:#64748b;margin-top:2px">'+_szEsc([r.finance,sm[1],sm[2]].filter(Boolean).join(' · '))+(r.file?'<br>File: '+_szEsc(r.file):'')+'</div></div>'
+    +'<span class="material-icons-round" style="cursor:pointer;color:#64748b" onclick="szClose()">close</span></div>'
+    +'<div style="padding:16px 20px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">'+rowsHtml+'</div></div>';
+  document.body.appendChild(d);
+}
+function szClose(){ var d=document.getElementById('sz-modal'); if(d) d.remove(); }
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') szClose(); });
 function szDelete(id){
   if(!confirm('Delete this seizure record?')) return;
   _SZ=_SZ.filter(function(r){return r.id!==id;}); renderSeizureList(); szBadge();
