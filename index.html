@@ -2400,6 +2400,8 @@ body.sidebar-collapsed #archive-preview-banner { left:56px; }
 .fp-light .page-title{font-family:inherit;font-size:24px;font-weight:700;color:#0f172a;letter-spacing:0}
 .fp-light .page-sub{color:#64748b;font-size:13px}
 .fp-light .page-header{padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid #e2e8f0}
+/* mobile-only filter toggle (shown by the mobile stylesheet) */
+.fp-filter-toggle{display:none}
 /* buttons */
 .fp-light .top-btn{font-family:inherit;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;background:#fff;border:1px solid #cbd5e1;color:#334155;padding:8px 14px;border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .fp-light .top-btn:hover{background:#f8fafc;border-color:#94a3b8;color:#0f172a;transform:none;box-shadow:0 1px 3px rgba(15,23,42,.1)}
@@ -3722,6 +3724,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span class="material-icons-round mi">currency_rupee</span>
       <input type="text" class="pill-input" id="fpanel-search-amt" inputmode="decimal" placeholder="Funded / EMI amt (e.g. 2988 or 2000-3000)" oninput="renderFundingPanel()" style="min-width:210px">
     </div>
+    <button type="button" class="top-btn fp-filter-toggle" onclick="document.getElementById('page-funding-panel').classList.toggle('fp-f-open')"><span class="material-icons-round mi">tune</span><span class="fp-ft-lbl">More filters</span><span class="material-icons-round mi fp-ft-arrow">expand_more</span></button>
     <select class="filter-select" id="fpanel-month-filter" onchange="renderFundingPanel()"><option value="">All Months</option></select>
     <div class="ms-dd" id="fpanel-inname-dd" style="position:relative">
       <button type="button" class="filter-select" id="fpanel-inname-btn" onclick="fpToggleInNameDD(event)" title="Filter by funded-in-name" style="display:flex;align-items:center;gap:8px;min-width:180px;justify-content:space-between">
@@ -17284,6 +17287,97 @@ body:not(.kd-mobile) #m-scrim,body:not(.kd-mobile) #m-drawer-extra{display:none!
   table.fp-table,.sal-register,.commission-table{min-width:0!important}
   .fp-table td:nth-child(2){min-width:0!important}
   .fp-table td,.fp-table th{min-width:0!important}
+
+  /* ================= FUNDING PANEL — phone layout ================= */
+  #page-funding-panel.fp-light{padding:12px 10px calc(14px + var(--m-safe-b))!important;border-radius:12px;border-color:#e2e8f0}
+  #page-funding-panel .page-header{padding-bottom:12px!important;margin-bottom:12px!important}
+  #page-funding-panel .page-sub{display:none}
+  #page-funding-panel .page-header>div:last-child{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;width:100%;min-width:0!important}
+  #page-funding-panel .page-header .top-btn{min-width:0!important;overflow:hidden;text-overflow:ellipsis;gap:4px}
+  #page-funding-panel .page-header .top-btn{min-height:44px;font-size:13px;padding:8px 10px;white-space:nowrap}
+  #page-funding-panel .page-header .top-btn.accent{grid-column:1/-1;order:-1;font-size:14px}
+
+  /* summary cards: neat 2-column tiles, total spans full width */
+  #page-funding-panel>div[style*="auto-fit"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:12px!important}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card{padding:11px 12px!important;min-width:0;overflow:hidden}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card:first-child{grid-column:1/-1}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card .icon{display:none!important}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card .label{font-size:10px!important;letter-spacing:.4px;line-height:1.25;margin-bottom:4px;padding-right:0!important}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card .value{font-size:19px!important;line-height:1.15;word-break:break-word}
+  #page-funding-panel>div[style*="auto-fit"]>.stat-card .sub{font-size:10.5px!important;line-height:1.3;margin-top:3px}
+
+  /* filters: compact grid, extra filters fold away */
+  #page-funding-panel .list-controls{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;padding:10px!important}
+  #page-funding-panel .list-controls>*{min-width:0!important;max-width:100%!important;width:100%!important;margin:0!important}
+  #page-funding-panel .list-controls .pill-input-wrap{grid-column:1/-1;position:relative}
+  #page-funding-panel .list-controls .pill-input{width:100%!important;min-width:0!important;height:44px!important;font-size:15px!important}
+  #page-funding-panel .list-controls select,#page-funding-panel .list-controls button.filter-select,
+  #page-funding-panel .list-controls input.pill-date{height:44px!important;font-size:14px!important;width:100%!important;flex:none!important;min-width:0!important}
+  #page-funding-panel .list-controls .ms-dd{min-width:0!important}
+  #page-funding-panel .list-controls .ms-dd>button{min-width:0!important;width:100%}
+  #fpanel-inname-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  #page-funding-panel .list-controls .fp-filter-toggle{display:flex!important;grid-column:1/-1;justify-content:center;align-items:center;gap:6px;min-height:44px;background:#eef2f7!important}
+  #page-funding-panel.fp-f-open .fp-ft-arrow{transform:rotate(180deg)}
+  #page-funding-panel:not(.fp-f-open) .list-controls>:nth-child(n+5){display:none!important}
+  #page-funding-panel #fpanel-paid-filter{grid-column:1/-1}
+  #page-funding-panel .list-controls>.top-btn:not(.fp-filter-toggle){min-height:44px;justify-content:center;font-size:13px;padding:8px 6px;line-height:1.2;text-align:center}
+  #page-funding-panel .list-controls>.top-btn:not(.fp-filter-toggle){grid-column:1/-1}
+
+  /* month block */
+  #page-funding-panel .fp-month-card{border:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;margin-bottom:18px}
+  #page-funding-panel .fp-month-bar{position:sticky;top:var(--m-top);z-index:6;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.06)}
+  #page-funding-panel .fp-month-bar .mname{font-size:16px}
+  #page-funding-panel .fp-month-bar .mname small{display:block;margin:2px 0 0}
+  #page-funding-panel .fp-month-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #page-funding-panel .fp-month-stats div{text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 4px;min-width:0}
+  #page-funding-panel .fp-month-stats b{font-size:13px;word-break:break-word}
+
+  /* each funding entry = one card */
+  #page-funding-panel .fp-table-wrap{overflow:visible!important}
+  #page-funding-panel table.fp-table,#page-funding-panel table.fp-table tbody{display:block!important;width:100%!important;min-width:0!important}
+  #page-funding-panel table.fp-table thead{display:none!important}
+  #page-funding-panel table.fp-table tr.fp-r{
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;
+    padding:12px!important;margin:0 0 10px!important;background:#fff!important;
+    border:1px solid #e2e8f0!important;border-left:4px solid #cbd5e1!important;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  #page-funding-panel table.fp-table tr.fp-r.fp-paid{border-left-color:#16a34a!important;background:#f0fdf4!important}
+  #page-funding-panel table.fp-table tr.fp-r.fp-part{border-left-color:#d97706!important}
+  #page-funding-panel table.fp-table tr.fp-r.fp-unpaid{border-left-color:#ef4444!important}
+  #page-funding-panel table.fp-table tr.fp-r td{display:block;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;text-align:left!important;min-width:0!important;white-space:normal!important}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(1){display:none!important}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(2){grid-column:1/-1;order:1}
+  #page-funding-panel .fp-cname{font-size:15px;line-height:1.5}
+  #page-funding-panel .fp-cmeta{font-size:11px;word-break:break-word}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(3){order:2;align-self:center}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(4){order:3;justify-self:end;align-self:center}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(5){order:4;font-size:12px;color:#475569;align-self:center}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(10){order:5;justify-self:end;align-self:center}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(5)::before{content:"Funded on ";color:#94a3b8;font-weight:600}
+  #page-funding-panel .fp-loan{font-size:12px;word-break:break-all}
+  /* the four money values as labelled tiles */
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(n+6):nth-child(-n+9){background:#f8fafc!important;border:1px solid #e8edf3!important;border-radius:9px;padding:7px 10px!important}
+  #page-funding-panel table.fp-table tr.fp-r.fp-paid td:nth-child(n+6):nth-child(-n+9){background:#fff!important}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(6){order:6}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(7){order:7}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(8){order:8}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(9){order:9}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(n+6):nth-child(-n+9)::before{display:block;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#64748b;margin-bottom:2px}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(6)::before{content:"Funded"}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(7)::before{content:"EMI"}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(8)::before{content:"Received"}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(9)::before{content:"Balance"}
+  #page-funding-panel .fp-amt,#page-funding-panel .fp-recv,#page-funding-panel .fp-bal{font-size:15px}
+  /* action buttons: big, easy taps */
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(11){grid-column:1/-1;order:10;display:flex!important;gap:8px;padding-top:10px!important;border-top:1px solid #e8edf3!important}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(11) .fp-icon-btn{flex:1 1 0;display:flex!important;align-items:center;justify-content:center;height:44px;border-radius:10px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:22px!important}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(11) .fp-icon-ok{background:#dcfce7;border-color:#bbf7d0;color:#15803d}
+  #page-funding-panel table.fp-table tr.fp-r td:nth-child(11) .fp-icon-del{background:#fee2e2;border-color:#fecaca;color:#dc2626}
+  /* receipt lines tucked under their card */
+  #page-funding-panel table.fp-table tr.fp-sub{display:block!important;margin:-6px 0 10px!important;padding:8px 12px!important;background:#fafdfb!important;border:1px solid #e2e8f0;border-radius:0 0 12px 12px}
+  #page-funding-panel table.fp-table tr.fp-sub td{display:block;padding:0!important;border:0!important;background:transparent!important}
+  #page-funding-panel table.fp-table tr.fp-sub td:first-child{display:none}
+  #page-funding-panel .fp-rc-line{font-size:12px;line-height:1.5;padding:3px 0}
+  #page-funding-panel #fpanel-customer-summary{padding:12px!important}
 
   /* attendance matrix is a genuine wide grid → the one place that scrolls sideways, inside its own box */
   .att-table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch;border-radius:12px}
