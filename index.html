@@ -8928,6 +8928,8 @@ function _migrateFundingRecords(){
   DB.fundings.forEach(f=>{
     if(!f.id){ f.id = 'fund_'+Date.now()+'_'+Math.random().toString(36).slice(2,8); changed = true; }
     if(f.editedTs===undefined){ f.editedTs = null; changed = true; }
+    // Repair entries whose stored month disagrees with their date (Sep data filed under Aug)
+    if(f.date && /^\d{4}-\d{2}/.test(f.date) && f.month !== f.date.slice(0,7)){ f.month = f.date.slice(0,7); changed = true; }
     if(!f.customer){
       const r = (DB.records||[]).find(x=>getLoan(x)===f.loan);
       if(r && getCust(r)){ f.customer = getCust(r); changed = true; }
@@ -8947,7 +8949,14 @@ function _migrateFundingRecords(){
 // picked in the Add Funding modal if set, otherwise falls back to the entry's
 // recorded date's month. Lets someone log a payment dated in July but have it
 // count toward June's funding, for example.
-function _fundMonth(f){ return (f && f.month) ? f.month : ((f && f.date) ? f.date.slice(0,7) : ''); }
+// FIX: the entry's date (month-01, as set by Add/Import) is the source of truth.
+// Older/bad records could carry a stale `month` (e.g. 2026-08) while date was 2026-09-01,
+// which made September cases show under August and hid September from the month filter.
+function _fundMonth(f){
+  if(!f) return '';
+  if(f.date && /^\d{4}-\d{2}/.test(f.date)) return f.date.slice(0,7);
+  return f.month || '';
+}
 function getFundingCustomerName(loan){
   const r = (DB.records||[]).find(x=>getLoan(x)===loan);
   if(r) return getCust(r)||'';
