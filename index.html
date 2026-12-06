@@ -17318,7 +17318,18 @@ body:not(.kd-mobile) #m-scrim,body:not(.kd-mobile) #m-drawer-extra{display:none!
   #fpanel-inname-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
   #page-funding-panel .list-controls .fp-filter-toggle{display:flex!important;grid-column:1/-1;justify-content:center;align-items:center;gap:6px;min-height:44px;background:#eef2f7!important}
   #page-funding-panel.fp-f-open .fp-ft-arrow{transform:rotate(180deg)}
-  #page-funding-panel:not(.fp-f-open) .list-controls>:nth-child(n+5){display:none!important}
+  #page-funding-panel .list-controls>*{order:4}
+  #page-funding-panel .list-controls>#fpanel-month-filter{order:1;grid-column:1/-1;font-weight:700}
+  #page-funding-panel .list-controls>.pill-input-wrap{order:2}
+  /* filters first, so the month picker is the first thing under the header */
+  #page-funding-panel.active{display:flex!important;flex-direction:column}
+  #page-funding-panel>.page-header{order:0}
+  #page-funding-panel>.list-controls{order:1;margin-bottom:12px!important}
+  #page-funding-panel>div[style*="auto-fit"]{order:2}
+  #page-funding-panel>#fpanel-customer-summary{order:3}
+  #page-funding-panel>#fpanel-history{order:4}
+  #page-funding-panel .list-controls>.fp-filter-toggle{order:3}
+  #page-funding-panel:not(.fp-f-open) .list-controls>:nth-child(n+5):not(#fpanel-month-filter){display:none!important}
   #page-funding-panel #fpanel-paid-filter{grid-column:1/-1}
   #page-funding-panel .list-controls>.top-btn:not(.fp-filter-toggle){min-height:44px;justify-content:center;font-size:13px;padding:8px 6px;line-height:1.2;text-align:center}
   #page-funding-panel .list-controls>.top-btn:not(.fp-filter-toggle){grid-column:1/-1}
