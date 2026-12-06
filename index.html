@@ -3718,6 +3718,10 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span class="material-icons-round mi">tag</span>
       <input type="text" class="pill-input" id="fpanel-search-loan" placeholder="Search loan number…" oninput="renderFundingPanel()" style="min-width:180px">
     </div>
+    <div class="pill-input-wrap">
+      <span class="material-icons-round mi">currency_rupee</span>
+      <input type="text" class="pill-input" id="fpanel-search-amt" inputmode="decimal" placeholder="Funded / EMI amt (e.g. 2988 or 2000-3000)" oninput="renderFundingPanel()" style="min-width:210px">
+    </div>
     <select class="filter-select" id="fpanel-month-filter" onchange="renderFundingPanel()"><option value="">All Months</option></select>
     <div class="ms-dd" id="fpanel-inname-dd" style="position:relative">
       <button type="button" class="filter-select" id="fpanel-inname-btn" onclick="fpToggleInNameDD(event)" title="Filter by funded-in-name" style="display:flex;align-items:center;gap:8px;min-width:180px;justify-content:space-between">
@@ -7690,6 +7694,7 @@ async function deleteJune2026FundingBatch(){
 function fpanelClearFilters(){
   document.getElementById('fpanel-search-customer').value = '';
   document.getElementById('fpanel-search-loan').value = '';
+  const _am = document.getElementById('fpanel-search-amt'); if(_am) _am.value = '';
   document.getElementById('fpanel-month-filter').value = '';
   _fpInNameSelected.clear();
   document.querySelectorAll('#fpanel-inname-options input[type="checkbox"]').forEach(o=>o.checked=false);
@@ -8005,6 +8010,7 @@ async function downloadFilteredFundingReport(){
     ['Filter','Value'],
     ['Customer name search', g('fpanel-search-customer') || '—'],
     ['Loan number search', g('fpanel-search-loan') || '—'],
+    ['Amount search (Funded/EMI)', g('fpanel-search-amt') || '—'],
     ['Month', monthV ? mLabel(monthV) : 'All Months'],
     ['In Name', inNames.length ? inNames.map(_fpInLabel).join(', ') : 'All Names'],
     ['Payment status', paidV==='paid' ? 'Paid Cases' : paidV==='unpaid' ? 'Unpaid Cases' : 'All (Paid + Unpaid)'],
@@ -8157,6 +8163,13 @@ function renderFundingPanel(){
   const qCustomer = (document.getElementById('fpanel-search-customer').value||'').trim().toLowerCase();
   const qLoan = (document.getElementById('fpanel-search-loan').value||'').trim().toLowerCase();
   const qMonth = document.getElementById('fpanel-month-filter').value||'';
+  // Amount search: matches Funded Amt OR EMI Amt. "2988" = exact, "2000-3000" = range.
+  const _amtRaw = ((document.getElementById('fpanel-search-amt')||{}).value||'').replace(/[₹,\s]/g,'');
+  let qAmt = null;
+  if(_amtRaw){
+    const m = _amtRaw.match(/^(\d+(?:\.\d+)?)(?:[-–to]+(\d+(?:\.\d+)?))?$/);
+    if(m){ const a=parseFloat(m[1]), b=m[2]!==undefined?parseFloat(m[2]):a; qAmt={lo:Math.min(a,b),hi:Math.max(a,b)}; }
+  }
   const qInName = [..._fpInNameSelected];
   const qPaid = (document.getElementById('fpanel-paid-filter')||{}).value || '';
   const qFrom = document.getElementById('fpanel-date-from').value||'';
@@ -8175,6 +8188,11 @@ function renderFundingPanel(){
     const name = (f.customer || getFundingCustomerName(f.loan) || '').toLowerCase();
     if(qCustomer && !name.includes(qCustomer)) return false;
     if(qLoan && !(f.loan||'').toLowerCase().includes(qLoan)) return false;
+    if(qAmt){
+      const fa = parseFloat(f.amount)||0, ea = parseFloat(f.emi)||0;
+      const hit = v => v>0 && v>=qAmt.lo-0.5 && v<=qAmt.hi+0.5;
+      if(!hit(fa) && !hit(ea)) return false;
+    }
     if(qMonth && _fundMonth(f)!==qMonth) return false;
     if(qInName.length && !_inNameCustomers.has(_custKey(f))) return false;
     if(qPaid){
@@ -8189,7 +8207,7 @@ function renderFundingPanel(){
 
   // ---- Summary cards ----
   _fpFilteredList = filtered;
-  const hasAnyFilter = !!(qCustomer || qLoan || qMonth || qInName.length || qPaid || qFrom || qTo);
+  const hasAnyFilter = !!(qCustomer || qLoan || qAmt || qMonth || qInName.length || qPaid || qFrom || qTo);
   const overallTotal = all.reduce((s,f)=>s+(parseFloat(f.amount)||0),0);
   document.getElementById('fpanel-total-overall').textContent = fmt(overallTotal);
   document.getElementById('fpanel-total-overall-sub').textContent = all.length + ' entries · all-time';
