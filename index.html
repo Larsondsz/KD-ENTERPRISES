@@ -3873,6 +3873,17 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
 </div>
 
+<!-- RECEIPT CASES — PREVIOUS FUNDINGS OF A CUSTOMER -->
+<div id="rc-prev-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3100;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)" onclick="if(event.target===this)rcPrevClose()">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:22px 26px;width:620px;max-width:95vw;max-height:90vh;overflow:auto">
+    <h3 style="margin:0 0 2px;display:flex;align-items:center;gap:8px;font-size:18px"><span class="material-icons-round mi" style="color:#b91c1c">history</span>Previous Fundings</h3>
+    <div id="rc-prev-who" style="font-size:13px;color:var(--text3);margin-bottom:12px"></div>
+    <div id="rc-prev-sum" class="rcp-sum"></div>
+    <div id="rc-prev-body"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="top-btn" onclick="rcPrevClose()">Close</button></div>
+  </div>
+</div>
+
 <!-- RECEIPT CASES — ASK AMOUNT WHEN MARKING COLLECTED -->
 <div id="rc-collect-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3100;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:420px;max-width:95vw">
@@ -18346,7 +18357,7 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
 #page-receipt-cases.fp-light{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:26px 30px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
 .rc-month-h{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;margin-top:14px;border-bottom:2px solid #cbd5e1;background:linear-gradient(90deg,rgba(21,128,61,.07),transparent);border-radius:8px 8px 0 0;font-weight:700;color:#0f172a}
 .rc-month-h small{font-weight:600;color:#475569}
-.rc-row{display:grid;grid-template-columns:26px minmax(160px,1.7fr) 100px 110px minmax(90px,1fr) 150px auto;gap:12px;align-items:center;padding:11px 12px;border-bottom:1px solid #e2e8f0;border-radius:8px;transition:background .15s}
+.rc-row{display:grid;grid-template-columns:26px minmax(160px,1.7fr) 118px 100px 110px minmax(90px,1fr) 150px auto;gap:12px;align-items:center;padding:11px 12px;border-bottom:1px solid #e2e8f0;border-radius:8px;transition:background .15s}
 .rc-row:hover{background:#f8fafc}
 .rc-row.is-col{background:#f0fdf4}
 .rc-name{font-weight:700;color:#0f172a;font-size:14px}
@@ -18367,10 +18378,31 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
 .rc-file-btn .material-icons-round{font-size:16px}
 .rc-empty{padding:46px 10px;text-align:center;color:#64748b}
 .rc-empty .material-icons-round{font-size:44px;color:#cbd5e1;display:block;margin:0 auto 8px}
+.rc-prev{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;font-family:inherit;border:1px solid transparent;transition:transform .1s,box-shadow .15s}
+.rc-prev:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(15,23,42,.15)}
+.rc-prev .material-icons-round{font-size:14px}
+.rc-prev.bad{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+.rc-prev.ok{background:#f1f5f9;color:#475569;border-color:#e2e8f0}
+.rc-prev-none{color:#94a3b8;font-size:12px}
+.rcp-sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.rcp-pill{padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.rcp-pill.un{background:#fee2e2;color:#b91c1c}.rcp-pill.pd{background:#dcfce7;color:#15803d}.rcp-pill.mo{background:#e0f2fe;color:#0369a1}
+.rcp-month{margin-bottom:14px}
+.rcp-month-h{font-weight:700;font-size:13px;color:#0f172a;padding:6px 10px;background:#f1f5f9;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;gap:8px}
+.rcp-month-h small{font-weight:600;color:#64748b}
+.rcp-f{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 10px;border:1px solid #e2e8f0;border-top:0;font-size:13px}
+.rcp-f:last-child{border-radius:0 0 8px 8px}
+.rcp-f .d{color:#64748b;font-size:11px;margin-top:2px}
+.rcp-f .a{font-weight:700;text-align:right}
+.rcp-f .a small{display:block;font-weight:600;font-size:11px}
+.rcp-f.unpaid{background:#fff7f7}
+.rcp-f.part{background:#fffbeb}
+.rcp-f.paid{opacity:.45;background:#f8fafc}
+.rcp-f.paid:hover{opacity:.8}
 @media(max-width:820px){
   #page-receipt-cases.fp-light{padding:16px 14px}
   .rc-row{grid-template-columns:24px 1fr auto;grid-auto-flow:row}
-  .rc-row>.rc-c-date,.rc-row>.rc-c-rem{grid-column:2/4}
+  .rc-row>.rc-c-date,.rc-row>.rc-c-rem,.rc-row>.rc-c-prev{grid-column:2/4}
   .rc-row>.rc-c-amt{grid-column:3;grid-row:1;text-align:right}
   .rc-row>.rc-c-file,.rc-row>.rc-c-chip{grid-column:2/4}
   .rc-row>.rc-actions{grid-column:1/4;justify-content:flex-start}
@@ -18428,6 +18460,57 @@ function rcFiltered(ignoreStatus){
   });
 }
 
+/* ---- Previous fundings of a receipt case (matched by loan no., months BEFORE the receipt's month) ---- */
+function _rcLoanKey(l){ return String(l||'').toLowerCase().replace(/\s+/g,''); }
+function _rcFundRecv(f){ return (f.receipts||[]).reduce(function(s,r){return s+(parseFloat(r.amount)||0);},0); }
+function _rcFundMonth(f){ try{ if(typeof _fundMonth==='function') return _fundMonth(f); }catch(e){} return f.month||(f.date?String(f.date).slice(0,7):''); }
+function rcFundIndex(){
+  var idx={};
+  try{ (DB.fundings||[]).forEach(function(f){ var k=_rcLoanKey(f.loan); if(!k||k.indexOf('pool-')===0) return; (idx[k]=idx[k]||[]).push(f); }); }catch(e){}
+  return idx;
+}
+function rcPrevFundings(c,idx){
+  var list=(idx||rcFundIndex())[_rcLoanKey(c.loan)]||[];
+  return list.filter(function(f){ var m=_rcFundMonth(f); return !c.month || !m || m<c.month; }).map(function(f){
+    var amt=parseFloat(f.amount)||0, rec=_rcFundRecv(f);
+    return {f:f, month:_rcFundMonth(f), amt:amt, rec:rec, bal:Math.max(0,amt-rec), state:rec<=0?'unpaid':(rec>=amt?'paid':'part')};
+  });
+}
+function rcPrevCell(c,idx){
+  var prev=rcPrevFundings(c,idx);
+  if(!prev.length) return '<span class="rc-prev-none" title="No earlier funding found for this loan">—</span>';
+  var un=prev.filter(function(p){return p.state!=='paid';}).length, id=_rcEsc(c.id);
+  return '<button class="rc-prev '+(un?'bad':'ok')+'" onclick="rcPrevOpen(\''+id+'\')" title="Click to see all previous fundings"><span class="material-icons-round">'+(un?'warning_amber':'history')+'</span>'+un+' unpaid</button>';
+}
+function rcPrevOpen(id){
+  var c=_RC.find(function(x){return x.id===id;}); if(!c) return;
+  var prev=rcPrevFundings(c);
+  prev.sort(function(a,b){ return (b.month||'').localeCompare(a.month||'') || (b.f.date||'').localeCompare(a.f.date||''); });
+  var un=prev.filter(function(p){return p.state!=='paid';}), pd=prev.filter(function(p){return p.state==='paid';});
+  var months=[]; prev.forEach(function(p){ if(months.indexOf(p.month)<0) months.push(p.month); });
+  document.getElementById('rc-prev-who').innerHTML='<b>'+_rcEsc(c.customer||'')+'</b> · '+_rcEsc(c.loan||'')+' · before '+_rcMonthLabel(c.month);
+  document.getElementById('rc-prev-sum').innerHTML=
+    '<span class="rcp-pill un">'+un.length+' unpaid</span><span class="rcp-pill pd">'+pd.length+' paid</span><span class="rcp-pill mo">'+months.length+' month'+(months.length===1?'':'s')+' of funding</span>'
+    +(un.length?'<span class="rcp-pill un" style="background:#fff;border:1px solid #fca5a5">Balance due '+_rcMoney(un.reduce(function(t,p){return t+p.bal;},0))+'</span>':'');
+  var by={}; prev.forEach(function(p){ (by[p.month||'']=by[p.month||'']||[]).push(p); });
+  var html='';
+  Object.keys(by).sort().reverse().forEach(function(m){
+    var g=by[m];
+    html+='<div class="rcp-month"><div class="rcp-month-h"><span>'+_rcMonthLabel(m)+'</span><small>'+g.length+' funding'+(g.length===1?'':'s')+' · '+_rcMoney(g.reduce(function(t,p){return t+p.amt;},0))+'</small></div>';
+    g.forEach(function(p){
+      var chip=p.state==='paid'?'<span class="rc-chip col"><span class="material-icons-round">check_circle</span>PAID</span>'
+              :p.state==='part'?'<span class="rc-chip pen">PART PAID</span>'
+              :'<span class="rc-chip" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">UNPAID</span>';
+      html+='<div class="rcp-f '+p.state+'"><div><div>'+chip+'</div><div class="d">'+_rcDateLabel(p.f.date)+(p.f.inName?' · In name: '+_rcEsc(p.f.inName):'')+(p.f.remarks?' · '+_rcEsc(p.f.remarks):'')+'</div></div>'
+        +'<div></div><div class="a">'+_rcMoney(p.amt)+'<small style="color:'+(p.state==='paid'?'#15803d':'#b91c1c')+'">'+(p.state==='paid'?'Received '+_rcMoney(p.rec):(p.rec>0?'Received '+_rcMoney(p.rec)+' · ':'')+'Due '+_rcMoney(p.bal))+'</small></div></div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('rc-prev-body').innerHTML=html||'<div class="rc-empty">No previous fundings for this loan.</div>';
+  document.getElementById('rc-prev-modal').style.display='flex';
+}
+function rcPrevClose(){ document.getElementById('rc-prev-modal').style.display='none'; }
+
 function renderReceiptCases(){
   var host=document.getElementById('rc-list'); if(!host) return;
   rcEnsureListener();
@@ -18466,6 +18549,7 @@ function renderReceiptCases(){
     host.innerHTML='<div class="rc-empty"><span class="material-icons-round">receipt_long</span>'+(_RC.length?'No receipts match these filters.':'No receipts yet — click <b>Add Receipt</b> or <b>Import Excel</b> to start.')+'</div>';
     rcUpdateBulk(); return;
   }
+  var _fidx=rcFundIndex();
   var groups={}; rows.forEach(function(c){ var k=c.month||''; (groups[k]=groups[k]||[]).push(c); });
   var keys=Object.keys(groups).sort().reverse(), html='';
   keys.forEach(function(k){
@@ -18486,6 +18570,7 @@ function renderReceiptCases(){
       html+='<div class="rc-row'+(isCol?' is-col':'')+'">'
         +'<input type="checkbox" '+(isCol?'disabled':'')+' '+(_rcSel[c.id]?'checked':'')+' onchange="rcToggleSel(\''+id+'\',this.checked)">'
         +'<div><div class="rc-name">'+_rcEsc(c.customer||'(no name)')+'</div><div class="rc-sub">'+_rcEsc(c.loan||'no loan no.')+(c.inName?' · In name: '+_rcEsc(c.inName):'')+(c.mobile?' · '+_rcEsc(c.mobile):'')+(c.emi!==''&&c.emi!=null&&c.emi!==undefined?' · EMI '+_rcMoney(c.emi):'')+(c.receiptNo?' · Rcpt '+_rcEsc(c.receiptNo):'')+'</div></div>'
+        +'<div class="rc-c-prev">'+rcPrevCell(c,_fidx)+'</div>'
         +'<div class="rc-amt rc-c-amt">'+(c.amount!==''&&c.amount!=null?_rcMoney(c.amount):'—')+'</div>'
         +'<div class="rc-date rc-c-date">'+_rcDateLabel(c.date)+'</div>'
         +'<div class="rc-rem rc-c-rem" title="'+_rcEsc(c.remarks||'')+'">'+_rcEsc(c.remarks||'')+'</div>'
