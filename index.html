@@ -5546,6 +5546,13 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div id="impmap-meta" style="font-size:12px;color:var(--text2);padding-bottom:8px"></div>
     </div>
     <div id="impmap-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px 14px;margin-bottom:14px"></div>
+    <div style="border-top:1px dashed var(--border);padding-top:12px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
+        <div style="font-size:12px;color:var(--text2)"><b>Extra fields</b> — pull any other column from your file into the record (shown under “Extra Fields” in the loan detail)</div>
+        <button type="button" class="top-btn" onclick="impAddExtra()"><span class="material-icons-round mi">add</span>Add extra field</button>
+      </div>
+      <div id="impmap-extras" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
     <div id="impmap-summary" style="font-size:13px;color:var(--text2);margin:4px 0 10px"></div>
     <div id="impmap-preview" style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:var(--r2);margin-bottom:14px"></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin-bottom:14px;cursor:pointer"><input type="checkbox" id="impmap-remember" checked>Remember this mapping for this workspace (pre-selects it next time the same columns appear)</label>
@@ -6401,10 +6408,11 @@ function _impAutoDetect(headers){
   const autoIds=new Set(Object.keys(map));
   if(saved){
     const hs=new Set(headers); const m2={};
-    Object.keys(saved).forEach(id=>{ if(hs.has(saved[id])) m2[id]=saved[id]; });
-    if(Object.keys(m2).length){ return {map:m2, auto:new Set(), fromSaved:true}; }
+    Object.keys(saved).forEach(id=>{ if(id==='_extras') return; if(hs.has(saved[id])) m2[id]=saved[id]; });
+    const ex=(Array.isArray(saved._extras)?saved._extras:[]).filter(e=>e&&e.label&&hs.has(e.col)).map(e=>({label:String(e.label),col:e.col}));
+    if(Object.keys(m2).length){ return {map:m2, auto:new Set(), fromSaved:true, extras:ex}; }
   }
-  return {map, auto:autoIds, fromSaved:false};
+  return {map, auto:autoIds, fromSaved:false, extras:[]};
 }
 function impApplyMap(r, impMap){
   IMP_FIELDS.forEach(f=>{
@@ -6412,6 +6420,41 @@ function impApplyMap(r, impMap){
     const v=r[col];
     if(v!==undefined && v!==null && String(v).trim()!=='') r[f.key]=String(v).trim();
   });
+  (impMap._extras||[]).forEach(e=>{
+    const k=_impExtraKey(e.label); if(!k||!e.col) return;
+    const v=r[e.col];
+    if(v!==undefined && v!==null && String(v).trim()!=='') r[k]=String(v).trim();
+  });
+}
+function _impExtraKey(label){
+  const t=String(label||'').trim().replace(/[.#$\/\[\]]/g,'').replace(/\s+/g,'_').replace(/_+/g,'_');
+  return t?'_xf_'+t:'';
+}
+function _impExtraLabel(key){return String(key).slice(4).replace(/_/g,' ');}
+function impAddExtra(){
+  if(!_imp) return;
+  _imp.extras=_imp.extras||[];
+  _imp.extras.push({label:'',col:''});
+  impRenderExtras(true);
+}
+function impExtraSet(i,prop,val){
+  const e=_imp.extras[i]; if(!e) return;
+  if(prop==='col') e.col=(val===''?'':_imp.headers[parseInt(val)]);
+  else e.label=val;
+  if(prop==='col' && !e.label.trim() && e.col) e.label=String(e.col).replace(/_/g,' ');
+  impRenderExtras(false); impPreview();
+}
+function impExtraDel(i){ _imp.extras.splice(i,1); impRenderExtras(false); impPreview(); }
+function impRenderExtras(focusLast){
+  const box=document.getElementById('impmap-extras'); if(!box||!_imp) return;
+  const ex=_imp.extras||[];
+  if(!ex.length){ box.innerHTML='<div style="font-size:11px;color:var(--text3)">None added. Click “Add extra field” to bring in more columns.</div>'; return; }
+  box.innerHTML=ex.map((e,i)=>{
+    const opts=['<option value="">— choose column —</option>'].concat(_imp.headers.map((h,j)=>`<option value="${j}"${h===e.col?' selected':''}>${_impEsc(h)}</option>`)).join('');
+    const smp=e.col?`<span style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">e.g. ${_impEsc(_impSample(e.col))||'<i>(empty)</i>'}</span>`:'';
+    return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" class="filter-select" placeholder="Field name (e.g. Branch)" value="${_impEsc(e.label)}" style="width:200px" onchange="impExtraSet(${i},'label',this.value)"><select class="filter-select" style="width:240px" onchange="impExtraSet(${i},'col',this.value)">${opts}</select>${smp}<span class="material-icons-round mi" style="cursor:pointer;color:var(--text3)" title="Remove" onclick="impExtraDel(${i})">delete_outline</span></div>`;
+  }).join('');
+  if(focusLast){ const ins=box.querySelectorAll('input[type=text]'); if(ins.length) ins[ins.length-1].focus(); }
 }
 async function handleFileInput(e){
   const file = e.target.files[0];
@@ -6461,9 +6504,9 @@ function impReload(){
   const keys=new Set(); _imp.rows.slice(0,50).forEach(r=>Object.keys(r).forEach(k=>keys.add(k)));
   _imp.headers=[...keys];
   const d=_impAutoDetect(_imp.headers);
-  _imp.map=d.map; _imp.auto=d.auto; _imp.fromSaved=d.fromSaved;
+  _imp.map=d.map; _imp.auto=d.auto; _imp.fromSaved=d.fromSaved; _imp.extras=d.extras||[];
   document.getElementById('impmap-meta').textContent=`${_imp.rows.length.toLocaleString()} rows · ${_imp.headers.length} columns found`+(d.fromSaved?' · using your saved mapping':'');
-  impRenderGrid(); impPreview();
+  impRenderGrid(); impRenderExtras(false); impPreview();
 }
 function impSet(id,val){
   if(val==='') delete _imp.map[id]; else _imp.map[id]=_imp.headers[parseInt(val)];
@@ -6495,7 +6538,8 @@ function impPreview(){
     sum.innerHTML='<span style="color:#dc2626">⚠ No rows found. Try a different sheet or change the “Header is on row” number.</span>';
     pv.innerHTML=''; btn.disabled=true; btxt.textContent='Import'; return;
   }
-  const mapped=IMP_FIELDS.filter(f=>_imp.map[f.id]);
+  const mapped=IMP_FIELDS.filter(f=>_imp.map[f.id]).map(f=>({id:f.id,label:f.label,req:f.req,col:_imp.map[f.id]}))
+    .concat((_imp.extras||[]).filter(e=>e.col&&_impExtraKey(e.label)).map(e=>({id:'x',label:e.label.trim(),col:e.col})));
   if(!loanCol){
     sum.innerHTML='<span style="color:#dc2626">⚠ Pick the <b>Loan Number</b> column — without it every row would be skipped.</span>';
   } else {
@@ -6513,10 +6557,10 @@ function impPreview(){
   }
   pv.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>`+
     `<th style="position:sticky;top:0;background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);color:var(--text3)">#</th>`+
-    mapped.map(f=>`<th style="position:sticky;top:0;background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${_impEsc(f.label)}<div style="font-weight:400;font-size:10px;color:var(--text3)">${_impEsc(_imp.map[f.id])}</div></th>`).join('')+
+    mapped.map(f=>`<th style="position:sticky;top:0;background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${_impEsc(f.label)}<div style="font-weight:400;font-size:10px;color:var(--text3)">${_impEsc(f.col)}</div></th>`).join('')+
     `</tr></thead><tbody>`+
     _imp.rows.slice(0,10).map((r,i)=>`<tr><td style="padding:5px 8px;border-bottom:1px solid var(--border);color:var(--text3)">${i+1}</td>`+
-      mapped.map(f=>{const v=r[_imp.map[f.id]]; const empty=(v===undefined||v===null||String(v).trim()==='');
+      mapped.map(f=>{const v=r[f.col]; const empty=(v===undefined||v===null||String(v).trim()==='');
         return `<td style="padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap${empty&&f.req?';background:#fee2e2':''}">${empty?'<span style="color:var(--text3)">—</span>':_impEsc(v)}</td>`;}).join('')+`</tr>`).join('')+
     `</tbody></table>`;
   btn.disabled=!loanCol;
@@ -6530,6 +6574,8 @@ function impCancel(){
 async function impConfirm(){
   if(!_imp||!_imp.map.loan) return;
   const {file,rows}=_imp, map={..._imp.map};
+  const _ex=(_imp.extras||[]).filter(e=>e.col&&_impExtraKey(e.label)).map(e=>({label:e.label.trim(),col:e.col}));
+  const _seenX=new Set(); map._extras=_ex.filter(e=>{const k=_impExtraKey(e.label); if(_seenX.has(k)) return false; _seenX.add(k); return true;});
   const info=_imp.kind==='csv'?`CSV parsed: ${rows.length} rows`:`Sheet "${document.getElementById('impmap-sheet').value}" parsed: ${rows.length} rows (header on row ${document.getElementById('impmap-hrow').value})`;
   if(document.getElementById('impmap-remember').checked){ try{ localStorage.setItem(_impStore(),JSON.stringify(map)); }catch(e){} }
   document.getElementById('impmap-modal').style.display='none';
@@ -6553,7 +6599,7 @@ async function importProcess(file, rows, impMap, srcInfo){
   };
   addLog(`📂 Reading file: ${file.name}`);
   if(srcInfo) addLog(`✓ ${srcInfo}`,`log-ok`);
-  const _mapped = IMP_FIELDS.filter(f=>impMap[f.id]).map(f=>f.label+' ← '+impMap[f.id]);
+  const _mapped = IMP_FIELDS.filter(f=>impMap[f.id]).map(f=>f.label+' ← '+impMap[f.id]).concat((impMap._extras||[]).map(e=>e.label+' (extra) ← '+e.col));
   addLog(`✓ Columns mapped: ${_mapped.join(' · ')}`,`log-ok`);
   if(!rows.length){addLog('⚠ No data found','log-warn');toast('No data found in file','warning');return;}
   fill.style.width='40%';pct.textContent='40%';
@@ -7470,6 +7516,13 @@ function openDetail(loan){
     });
     bodyHTML+='</div></div>';
   });
+  // Extra fields added during import mapping
+  { const _xk=Object.keys(r).filter(k=>k.startsWith('_xf_')&&r[k]!==undefined&&r[k]!==null&&String(r[k]).trim()!=='');
+    if(_xk.length){
+      bodyHTML+=`<div class="detail-section"><h4><span class="material-icons-round" style="font-size:14px">add_box</span>Extra Fields</h4><div class="detail-grid">`;
+      _xk.forEach(k=>{ bodyHTML+=`<div class="detail-field"><div class="key">${_impEsc(_impExtraLabel(k))}</div><div class="val">${_impEsc(r[k])}</div></div>`; });
+      bodyHTML+='</div></div>';
+    } }
   // All raw fields
   bodyHTML+=`<div class="detail-section"><h4><span class="material-icons-round" style="font-size:14px">table_rows</span>All Fields</h4><div class="detail-grid">`;
   otherFields.forEach(k=>{
