@@ -6365,7 +6365,7 @@ const IMP_FIELDS=[
   {id:'pos',    label:'POS (Principal O/S)', key:'_pos_fixed', alias:['pos','principaloutstanding','balanceoutstanding','posamt','posamount','totalpos','arrearsinamount']},
   {id:'tos',    label:'TOS (Total O/S)',  key:'_tos_fixed',    alias:['tos','totaloutstanding','totalosamt','totalos','totaldueamount','totaldue']},
   {id:'emi',    label:'EMI Amount',       key:'_emi_fixed',    alias:['emi','emiamount','emipayable','installmentamount','installamount']},
-  {id:'bkt',    label:'Bucket',           key:'_bkt_fixed',    alias:['bkt','bucket','sortbkt','currbkt','currentbucket','dpdbucket']},
+  {id:'bkt',    label:'Bucket',           key:'_bkt_fixed',    alias:['bkt','bucket','bouncecount','sortbkt','currbkt','currentbucket','dpdbucket']},
   {id:'dpd',    label:'DPD',              key:'_dpd_fixed',    alias:['dpd','delq','delinquencydays','arrearsnumber']},
   {id:'veh',    label:'Vehicle No',       key:'_veh_fixed',    alias:['vehicleno','vehiclenumber','regno','registrationno','rcno','rc']},
   {id:'mfr',    label:'Manufacturer / Make', key:'_mfr_fixed', alias:['manufacturer','make','mfr','vehiclemake']},
@@ -6377,6 +6377,7 @@ const IMP_FIELDS=[
   {id:'area',   label:'Area',             key:'_area_fixed',   alias:['area']},
   {id:'zone',   label:'Zone',             key:'_zone_fixed',   alias:['zone','mainstate']},
   {id:'agency', label:'Agency',           key:'_agency_fixed', alias:['agencyname','agency']},
+  {id:'bmonths',label:'Bounce Months',   key:'_bmonths_fixed',alias:['monthyear','bouncemonths','bouncemonth','bouncemonthyear']},
   {id:'cre',    label:'CRE / Agent',      key:'_cre_fixed',    alias:['crename','csoname','agentname','smname','cre']}
 ];
 let _imp=null;
@@ -7143,7 +7144,7 @@ function applyFilters(){
       pos:r=>parseFloat(getPOS(r))||0,tos:r=>parseFloat(getTOS(r))||0,emi:r=>parseFloat(getEMI(r))||0,
       collected:r=>getLoanPaidTotal(getLoan(r)),
       remaining:r=>Math.max(0,(parseFloat(getPOS(r))||0)-getLoanPaidTotal(getLoan(r))),
-      bucket:getBucket,area:getArea,zone:getZone,manufacturer:getMfr,
+      bucket:getBucket,bounce:getBounceCount,total_bounce:getTotalBounce,area:getArea,zone:getZone,manufacturer:getMfr,
       flagged:r=>!!(DB.flags[getLoan(r)])?1:0
     }[sortField]||getLoan;
     filteredRecords.sort((a,b)=>{
@@ -7218,6 +7219,29 @@ function _fpLoanMonthRemaining(loan, month){
   const received = _fpReceivedForLoan(loan, month);
   return Math.max(0, funded - received);
 }
+// ===== MANBA: bounce layout (Bounce = bounce count, Total Bounce = bounce × EMI) =====
+function _isManba(){
+  try{ if(/manba/i.test(window.ACTIVE_DB||'')) return true; }catch(e){}
+  return !!(DB.records||[]).some(r=>r&&r._bmonths_fixed);
+}
+function getBounceCount(r){ return parseFloat(getBucket(r))||0; }
+function getTotalBounce(r){ return getBounceCount(r)*(parseFloat(String(getEMI(r)).replace(/,/g,''))||0); }
+function getBounceMonths(r){ return r['_bmonths_fixed']||fieldMap(r,['monthyear','bouncemonths','bouncemonth'])||''; }
+const _MANBA_THEAD='<tr>'+
+  '<th class="acc-col-star" style="width:36px;text-align:center" onclick="sortTable(\'flagged\')">⭐</th>'+
+  '<th onclick="sortTable(\'customer_name\')">Customer</th>'+
+  '<th class="acc-col-loan" onclick="sortTable(\'loan_number\')"># Loan Number</th>'+
+  '<th onclick="sortTable(\'mobile\')">Mobile</th>'+
+  '<th onclick="sortTable(\'emi\')" style="text-align:right">EMI ₹</th>'+
+  '<th onclick="sortTable(\'bounce\')" style="text-align:center">Bounce</th>'+
+  '<th onclick="sortTable(\'total_bounce\')" style="text-align:right;color:var(--red)">Total Bounce ₹</th>'+
+  '<th>Bounce Months</th>'+
+  '<th>Vehicle No.</th>'+
+  '<th onclick="sortTable(\'manufacturer\')">Vehicle</th>'+
+  '<th onclick="sortTable(\'area\')">Area</th>'+
+  '<th onclick="sortTable(\'collected\')" style="text-align:right;color:var(--green)">Collected ₹</th>'+
+  '<th>Status</th><th>Contact</th><th>PTP</th></tr>';
+let _stdTheadHTML=null;
 function renderRecordTable(){
   // Activity filter banner
   const fActivity = document.getElementById('f-activity')?.value||'';
@@ -7264,7 +7288,37 @@ function renderRecordTable(){
   const tbody = document.getElementById('records-tbody');
   const start = (currentPage-1)*PAGE_SIZE;
   const page = filteredRecords.slice(start,start+PAGE_SIZE);
+  const _man = _isManba();
+  { const _th=document.querySelector('#records-table thead');
+    if(_th){
+      if(_stdTheadHTML===null) _stdTheadHTML=_th.innerHTML;
+      const want=_man?_MANBA_THEAD:_stdTheadHTML;
+      if(_th.dataset.mode!==(_man?'m':'s')){ _th.innerHTML=want; _th.dataset.mode=_man?'m':'s'; }
+    } }
   tbody.innerHTML = page.map(r=>{
+    if(_man){
+      const loan=getLoan(r), emi=getEMI(r), bc=getBounceCount(r), tb=getTotalBounce(r), bm=getBounceMonths(r);
+      const _fl=!!(DB.flags&&DB.flags[loan]);
+      const mob=getMobile(r), cust=getCust(r), _m=DB.recordMeta[loan]||{}, _st=getStatus(r), _pd=getLoanPaidTotal(loan);
+      const _veh=[getMfr(r),getProduct(r)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' ');
+      return `<tr class="${_fl?'flagged-row':''}" onclick="openDetail('${loan.replace(/'/g,"\\'")}')">
+      <td style="text-align:center;padding:6px 4px" onclick="event.stopPropagation();toggleFlag('${loan}')"><span class="flag-star ${_fl?'flagged':'unflagged'}">${_fl?'★':'☆'}</span></td>
+      <td>${cust||'—'}</td>
+      <td><span class="vehicle-tag" style="border-color:var(--green3)">${loan}</span></td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap">${mob||'—'}${mob?' '+_contactActionsHTML(mob,'sm',cust,loan):''}${_calledTodayBadge(loan)}</td>
+      <td style="text-align:right">${fmt(emi)}</td>
+      <td style="text-align:center"><span class="bucket-badge">${bc||'—'}</span></td>
+      <td style="text-align:right;color:var(--red);font-weight:700">${tb?fmt(tb):'—'}</td>
+      <td style="font-size:12px;max-width:260px">${bm||'—'}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:11px">${getVehicle(r)||'—'}</td>
+      <td style="font-size:12px">${_veh||'—'}</td>
+      <td>${getArea(r)||'—'}</td>
+      <td style="color:var(--green);font-weight:600;text-align:right">${_pd>0?fmt(_pd):'—'}</td>
+      <td><span class="status-badge ${statusClass(_st)}">${_st}</span></td>
+      <td>${_contactBadge(_m)}</td>
+      <td>${_ptpBadge(_m)}</td>
+    </tr>`;
+    }
     const loan=getLoan(r),cust=getCust(r),mob=getMobile(r);
     const pos=getPOS(r),tos=getTOS(r),emi=getEMI(r),bucket=getBucket(r);
     const area=getArea(r),zone=getZone(r),mfr=getMfr(r);
@@ -7308,7 +7362,7 @@ function renderRecordTable(){
       <td>${_ptpBadge(meta)}</td>
     </tr>`;
   }).join('');
-  if(!page.length) tbody.innerHTML='<tr><td colspan="18"><div class="empty-state" style="padding:30px"><span class="material-icons-round mi">search_off</span><p>No records match your filters</p></div></td></tr>';
+  if(!page.length) tbody.innerHTML='<tr><td colspan="'+(_man?14:18)+'"><div class="empty-state" style="padding:30px"><span class="material-icons-round mi">search_off</span><p>No records match your filters</p></div></td></tr>';
   document.getElementById('records-info').textContent=`Showing ${start+1}–${Math.min(start+PAGE_SIZE,filteredRecords.length)} of ${filteredRecords.length.toLocaleString()} records`;
   renderPagination('pagination',filteredRecords.length,currentPage,p=>{currentPage=p;renderRecordTable()});
 }
@@ -7350,7 +7404,7 @@ function openDetail(loan){
     {title:'Account Details', icon:'account_balance', fields:[
       ['Loan Number',getLoan(r),'mono'],['Customer Name',getCust(r),''],
       ['Mobile',getMobile(r),'mono'],[`Alternate Mobile`,fieldMap(r,['alternatemobile','altmobile','alternatemobileno','mobile2','familyrefnumber','nonfamilyrefnumber']),'mono'],
-      ['Bucket',getBucket(r),''],['DPD',getDPD(r),''],['EMI',fmt(getEMI(r)),''],
+      ...(_isManba()?[['Bounce',getBounceCount(r)||'',''],['Total Bounce',getTotalBounce(r)?fmt(getTotalBounce(r)):'',''],['Bounce Months',getBounceMonths(r),'']]:[['Bucket',getBucket(r),'']]),['DPD',getDPD(r),''],['EMI',fmt(getEMI(r)),''],
       ['POS',fmt(getPOS(r)),''],['TOS (Total Outstanding)',fmt(getTOS(r)),''],['Finance Amount',fmt(getFinanceAmt(r)),''],
       ['Agency',getAgency(r),''],['CRE Name',getCRE(r),''],
     ]},
