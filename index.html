@@ -4365,7 +4365,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     ondrop="event.preventDefault();this.classList.remove('drag');handleFileDrop(event)">
     <span class="material-icons-round">cloud_upload</span>
     <h3>Drop allocation file here or click to browse</h3>
-    <p>Supports all finance company formats — no manual mapping required</p>
+    <p>Supports all finance company formats — you'll choose which column is what before importing</p>
     <div class="formats">
       <span class="fmt-chip">CSV</span>
       <span class="fmt-chip">XLSX</span>
@@ -5531,6 +5531,31 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
 </div>
 
+
+<!-- ALLOCATION IMPORT — COLUMN MAPPING MODAL -->
+<div id="impmap-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3100;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:980px;max-width:96vw;max-height:92vh;overflow-y:auto">
+    <h3 style="margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-size:18px">
+      <span style="display:flex;align-items:center;gap:8px"><span class="material-icons-round mi" style="color:var(--green)">view_column</span>Map Columns <span id="impmap-file" style="font-size:12px;font-weight:400;color:var(--text3)"></span></span>
+      <span class="material-icons-round mi" style="cursor:pointer;color:var(--text3)" onclick="impCancel()">close</span>
+    </h3>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">Choose which column of your file is which field. Columns we could recognise are pre-selected — check them, fix anything wrong, and see the preview below before importing. <b>Loan Number is required.</b></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+      <div class="action-modal-field" id="impmap-sheet-wrap" style="margin:0;min-width:180px"><label>Sheet</label><select class="filter-select" id="impmap-sheet" onchange="impReload()"></select></div>
+      <div class="action-modal-field" style="margin:0;width:150px"><label>Header is on row</label><input type="number" min="1" value="1" id="impmap-hrow" onchange="impReload()"></div>
+      <div id="impmap-meta" style="font-size:12px;color:var(--text2);padding-bottom:8px"></div>
+    </div>
+    <div id="impmap-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px 14px;margin-bottom:14px"></div>
+    <div id="impmap-summary" style="font-size:13px;color:var(--text2);margin:4px 0 10px"></div>
+    <div id="impmap-preview" style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:var(--r2);margin-bottom:14px"></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin-bottom:14px;cursor:pointer"><input type="checkbox" id="impmap-remember" checked>Remember this mapping for this workspace (pre-selects it next time the same columns appear)</label>
+    <div style="display:flex;gap:10px">
+      <button class="top-btn accent" id="impmap-go" onclick="impConfirm()"><span class="material-icons-round mi">upload</span><span id="impmap-go-txt">Import</span></button>
+      <button class="top-btn" onclick="impCancel()"><span class="material-icons-round mi">close</span>Cancel</button>
+    </div>
+  </div>
+</div>
+
 <!-- FUNDING PANEL — IMPORT FROM EXCEL MODAL -->
 <div id="fpanel-import-modal" class="fp-light fp-modal" style="position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,0.45);backdrop-filter:blur(3px)">
   <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;width:760px;max-width:95vw;max-height:88vh;overflow-y:auto">
@@ -6176,7 +6201,7 @@ function fieldMap(rec,possibilities){
   return '';
 }
 function _normLoan(v){ return String(v||'').trim().toUpperCase().replace(/\s+/g,''); }
-function getLoan(r){return fieldMap(r,['loannumber','loannno','loanno','loan_number','loan_no','loanac','loanacno','account','accountno','contractno'])||r['Loan_Number']||r['Loan_number']||r['Loan number']||r['LOAN_NUMBER']||r['LoanNumber']||'';}
+function getLoan(r){return r['_loan_fixed']||fieldMap(r,['loannumber','loannno','loanno','loan_number','loan_no','loanac','loanacno','account','accountno','contractno'])||r['Loan_Number']||r['Loan_number']||r['Loan number']||r['LOAN_NUMBER']||r['LoanNumber']||'';}
 function getCust(r){return r['_cust_fixed']||r['Customer_Name']||fieldMap(r,['customername','customer_name','cust_name','customerfirstname','name'])||'';}
 function getSortedTo(r){return fieldMap(r,['sortedtoname','sortedto','sorted_to_name','sortedtoagent','sortedtoemp','sortedtouser']);}
 // CWC: "Customer Contact No" → strip non-alnum → "customercontactno" → matches 'customercontact'
@@ -6251,28 +6276,28 @@ function getTOS(r){return r['_tos_fixed']||r['Total_Outstanding']||r['Total_OS_A
 function getEMI(r){return r['_emi_fixed']||r['Installment_AMOUNT']||r['Installment_Amount']||fieldMap(r,['emi','emipayable','emiamount','installmentamount','installamount'])||0;}
 // CWC: "bkt" → 'bkt'; "SortBKT" → 'sortbkt'; "Sub_Bucketing" → 'subbucketing'
 function getBucket(r){return r['_bkt_fixed']||r['bkt']||r['SortBKT']||fieldMap(r,['bkt','sortbkt','currBkt','curr_bkt','currentbucket','dpdbucket','bucket'])||'';}
-function getArea(r){return fieldMap(r,['area'])||'';}
-function getZone(r){return fieldMap(r,['zone','mainstate','n_state'])||'';}
+function getArea(r){return r['_area_fixed']||fieldMap(r,['area'])||'';}
+function getZone(r){return r['_zone_fixed']||fieldMap(r,['zone','mainstate','n_state'])||'';}
 // CWC: "Make" already matches 'make'
 function getMfr(r){return r['_mfr_fixed']||fieldMap(r,['manufacturer','make','mfr','vehiclemake'])||'';}
 // CWC: "Vehicle Description" → 'vehicledescription'
-function getProduct(r){return fieldMap(r,['product','product2','model','vehicledescription','vehicledesc'])||'';}
+function getProduct(r){return r['_product_fixed']||fieldMap(r,['product','product2','model','vehicledescription','vehicledesc'])||'';}
 // CWC: "Vehicle No" → 'vehicleno' ✓ (fieldMap strips space)
 function getVehicle(r){return r['_veh_fixed']||fieldMap(r,['vehicleno','vehicle_no','vehiclenumber','rc','rcno','registrationno'])||'';}
 // CWC: "Engine Number" → 'enginenumber' ✓
-function getEngine(r){return fieldMap(r,['engine','engineno','enginenumber','engine_number','engine_no'])||'';}
+function getEngine(r){return r['_engine_fixed']||fieldMap(r,['engine','engineno','enginenumber','engine_number','engine_no'])||'';}
 // CWC: "Chassis Number" → 'chassisnumber' ✓
-function getChassis(r){return fieldMap(r,['chassis','chassisno','chassisnumber','chassis_number'])||'';}
+function getChassis(r){return r['_chassis_fixed']||fieldMap(r,['chassis','chassisno','chassisnumber','chassis_number'])||'';}
 function getDPD(r){return r['_dpd_fixed']||fieldMap(r,['dpd','delq','delinquencydays','arrearsinumber','arrearsnumber'])||'';}
 // CWC: "Loan Value" → 'loanvalue'; "Loan Amount" → 'loanamount'; "Disbursement Amount" → 'disbursementamount'
-function getFinanceAmt(r){return fieldMap(r,['financeamt','financeamount','finance_amt','loanamount','loanvalue','disbursementamount'])||0;}
+function getFinanceAmt(r){return r['_finamt_fixed']||fieldMap(r,['financeamt','financeamount','finance_amt','loanamount','loanvalue','disbursementamount'])||0;}
 // CWC: "Customer Address" → 'customeraddress' ✓
-function getAddress(r){return fieldMap(r,['address','customeraddress','customer_address','currentaddress'])||'';}
+function getAddress(r){return r['_address_fixed']||fieldMap(r,['address','customeraddress','customer_address','currentaddress'])||'';}
 function getLandmark(r){return fieldMap(r,['landmark','land_mark','area'])||'';}
 // CWC: "Agency Name" → 'agencyname' ✓; "june month agency" → 'junemonthagency'
-function getAgency(r){return fieldMap(r,['agencyname','agency_name','agency','junemonthagency','lastmonthagency'])||'';}
+function getAgency(r){return r['_agency_fixed']||fieldMap(r,['agencyname','agency_name','agency','junemonthagency','lastmonthagency'])||'';}
 // CWC: "CSO Name" → 'csoname'
-function getCRE(r){return fieldMap(r,['crename','cre_name','cre','agentname','csoname','smname'])||'';}
+function getCRE(r){return r['_cre_fixed']||fieldMap(r,['crename','cre_name','cre','agentname','csoname','smname'])||'';}
 function getStatus(r){
   const loan = getLoan(r);
   return (DB.recordMeta[loan]||{}).status||'Fresh';
@@ -6299,6 +6324,11 @@ function _isImportRefreshField(key){
 function mergeImportedRecord(existing, incoming){
   const merged = {...existing};
   Object.keys(incoming).forEach(k=>{
+    if(/^_(loan|cust|mob|emi|veh|mfr|product|area|zone|address|agency|cre|engine|chassis|finamt)_fixed$/.test(k)){
+      // mapped descriptive fields: fill only if the stored record has none (keeps manual corrections)
+      if(merged[k]===undefined||merged[k]==='') merged[k]=incoming[k];
+      return;
+    }
     if(k.startsWith('_')){
       // internal bookkeeping fields (alloc name, imported ts, fixed-value caches) — always refresh
       merged[k] = incoming[k];
@@ -6320,6 +6350,69 @@ function getUniqueVals(field){
 }
 
 // ===================== IMPORT =====================
+// ===== COLUMN MAPPING STEP (runs before every allocation import) =====
+const IMP_FIELDS=[
+  {id:'loan',   label:'Loan Number',      key:'_loan_fixed',   req:true, alias:['loannumber','loanno','loanagreementno','agreementno','agreementnumber','loanacno','loanac','accountno','accountnumber','contractno','account']},
+  {id:'cust',   label:'Customer Name',    key:'_cust_fixed',   alias:['customername','custname','borrowername','applicantname','customerfirstname','name']},
+  {id:'mob',    label:'Mobile Number',    key:'_mob_fixed',    alias:['mobileno','mobilenumber','mobile','customernum','customercontactno','customercontact','phoneno','phone','contactno','contact']},
+  {id:'pos',    label:'POS (Principal O/S)', key:'_pos_fixed', alias:['pos','principaloutstanding','balanceoutstanding','posamt','posamount','totalpos','arrearsinamount']},
+  {id:'tos',    label:'TOS (Total O/S)',  key:'_tos_fixed',    alias:['tos','totaloutstanding','totalosamt','totalos','totaldueamount','totaldue']},
+  {id:'emi',    label:'EMI Amount',       key:'_emi_fixed',    alias:['emi','emiamount','emipayable','installmentamount','installamount']},
+  {id:'bkt',    label:'Bucket',           key:'_bkt_fixed',    alias:['bkt','bucket','sortbkt','currbkt','currentbucket','dpdbucket']},
+  {id:'dpd',    label:'DPD',              key:'_dpd_fixed',    alias:['dpd','delq','delinquencydays','arrearsnumber']},
+  {id:'veh',    label:'Vehicle No',       key:'_veh_fixed',    alias:['vehicleno','vehiclenumber','regno','registrationno','rcno','rc']},
+  {id:'mfr',    label:'Manufacturer / Make', key:'_mfr_fixed', alias:['manufacturer','make','mfr','vehiclemake']},
+  {id:'product',label:'Product / Model',  key:'_product_fixed',alias:['vehicledescription','vehicledesc','product','model']},
+  {id:'engine', label:'Engine No',        key:'_engine_fixed', alias:['enginenumber','engineno','engine']},
+  {id:'chassis',label:'Chassis No',       key:'_chassis_fixed',alias:['chassisnumber','chassisno','chassis']},
+  {id:'finamt', label:'Finance / Loan Amount', key:'_finamt_fixed', alias:['financeamount','financeamt','loanamount','loanvalue','disbursementamount']},
+  {id:'address',label:'Address',          key:'_address_fixed',alias:['customeraddress','currentaddress','address']},
+  {id:'area',   label:'Area',             key:'_area_fixed',   alias:['area']},
+  {id:'zone',   label:'Zone',             key:'_zone_fixed',   alias:['zone','mainstate']},
+  {id:'agency', label:'Agency',           key:'_agency_fixed', alias:['agencyname','agency']},
+  {id:'cre',    label:'CRE / Agent',      key:'_cre_fixed',    alias:['crename','csoname','agentname','smname','cre']}
+];
+let _imp=null;
+function _impEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function _impNorm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function _impTokens(s){return String(s||'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);}
+function _impStore(){return 'kd_import_map_'+(window.ACTIVE_DB||'kd_rms');}
+function _impAutoDetect(headers){
+  const map={}, used=new Set();
+  const pass=(exactOnly)=>{
+    IMP_FIELDS.forEach(f=>{
+      if(map[f.id]) return;
+      for(const a of f.alias){
+        if(!exactOnly && a==='name') continue;
+        let best=null,bs=0;
+        headers.forEach(h=>{
+          if(used.has(h)) return;
+          const n=_impNorm(h); let s=0;
+          if(n===a) s=3;
+          else if(!exactOnly){ if(a.length<=4){ if(_impTokens(h).includes(a)) s=2; } else if(n.includes(a)) s=1; }
+          if(s>bs){bs=s;best=h;}
+        });
+        if(best){map[f.id]=best;used.add(best);return;}
+      }
+    });
+  };
+  pass(true); pass(false);
+  let saved=null; try{ saved=JSON.parse(localStorage.getItem(_impStore())||'null'); }catch(e){}
+  const autoIds=new Set(Object.keys(map));
+  if(saved){
+    const hs=new Set(headers); const m2={};
+    Object.keys(saved).forEach(id=>{ if(hs.has(saved[id])) m2[id]=saved[id]; });
+    if(Object.keys(m2).length){ return {map:m2, auto:new Set(), fromSaved:true}; }
+  }
+  return {map, auto:autoIds, fromSaved:false};
+}
+function impApplyMap(r, impMap){
+  IMP_FIELDS.forEach(f=>{
+    const col=impMap[f.id]; if(!col) return;
+    const v=r[col];
+    if(v!==undefined && v!==null && String(v).trim()!=='') r[f.key]=String(v).trim();
+  });
+}
 async function handleFileInput(e){
   const file = e.target.files[0];
   if(file) await importFile(file);
@@ -6329,8 +6422,121 @@ function handleFileDrop(e){
   const file = e.dataTransfer.files[0];
   if(file) importFile(file);
 }
+function _impReadRows(){
+  const hrow=Math.max(1,parseInt(document.getElementById('impmap-hrow').value)||1);
+  if(_imp.kind==='csv'){
+    const lines=_imp.text.split(/\r?\n/).filter(l=>l.trim());
+    return parseCSV(lines.slice(hrow-1).join('\n'));
+  }
+  const ws=_imp.wb.Sheets[document.getElementById('impmap-sheet').value];
+  return XLSX.utils.sheet_to_json(ws,{defval:'',raw:false,range:hrow-1}).map(sanitizeRecord);
+}
 async function importFile(file){
   if(_blockIfViewOnly())return;
+  try{
+    _imp={file, kind:'xlsx', wb:null, text:null, rows:[], headers:[], map:{}, auto:new Set()};
+    if(/\.csv$/i.test(file.name)){
+      _imp.kind='csv'; _imp.text=await file.text();
+    } else {
+      const ab=await file.arrayBuffer();
+      _imp.wb=XLSX.read(ab,{type:'array'});
+    }
+  }catch(err){
+    toast('Could not read file: '+err.message,'error'); _imp=null; return;
+  }
+  document.getElementById('impmap-file').textContent='— '+file.name;
+  const sh=document.getElementById('impmap-sheet');
+  if(_imp.kind==='xlsx'){
+    sh.innerHTML=_imp.wb.SheetNames.map(n=>`<option value="${_impEsc(n)}">${_impEsc(n)}</option>`).join('');
+    document.getElementById('impmap-sheet-wrap').style.display='';
+  } else {
+    sh.innerHTML=''; document.getElementById('impmap-sheet-wrap').style.display='none';
+  }
+  document.getElementById('impmap-hrow').value=1;
+  document.getElementById('impmap-modal').style.display='flex';
+  impReload();
+}
+function impReload(){
+  try{ _imp.rows=_impReadRows(); }catch(err){ toast('Could not read sheet: '+err.message,'error'); _imp.rows=[]; }
+  const keys=new Set(); _imp.rows.slice(0,50).forEach(r=>Object.keys(r).forEach(k=>keys.add(k)));
+  _imp.headers=[...keys];
+  const d=_impAutoDetect(_imp.headers);
+  _imp.map=d.map; _imp.auto=d.auto; _imp.fromSaved=d.fromSaved;
+  document.getElementById('impmap-meta').textContent=`${_imp.rows.length.toLocaleString()} rows · ${_imp.headers.length} columns found`+(d.fromSaved?' · using your saved mapping':'');
+  impRenderGrid(); impPreview();
+}
+function impSet(id,val){
+  if(val==='') delete _imp.map[id]; else _imp.map[id]=_imp.headers[parseInt(val)];
+  _imp.auto.delete(id);
+  impRenderGrid(); impPreview();
+}
+function _impSample(col){
+  if(!col) return '';
+  const out=[];
+  for(const r of _imp.rows){ const v=r[col]; if(v!==undefined&&v!==null&&String(v).trim()!==''){ out.push(String(v).trim().slice(0,22)); if(out.length>=2) break; } }
+  return out.join(' · ');
+}
+function impRenderGrid(){
+  const g=document.getElementById('impmap-grid');
+  g.innerHTML=IMP_FIELDS.map(f=>{
+    const cur=_imp.map[f.id];
+    const opts=['<option value="">— not in file / skip —</option>'].concat(_imp.headers.map((h,i)=>`<option value="${i}"${h===cur?' selected':''}>${_impEsc(h)}</option>`)).join('');
+    const bad=f.req&&!cur;
+    const tag=_imp.auto.has(f.id)?'<span style="color:var(--green);font-weight:600"> · auto</span>':'';
+    const smp=cur?`<div style="font-size:11px;color:var(--text3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">e.g. ${_impEsc(_impSample(cur))||'<i>(empty)</i>'}</div>`:'';
+    return `<div class="action-modal-field" style="margin:0"><label>${_impEsc(f.label)}${f.req?' *':''}${tag}</label><select class="filter-select" style="width:100%${bad?';border-color:#dc2626':''}" onchange="impSet('${f.id}',this.value)">${opts}</select>${smp}</div>`;
+  }).join('');
+}
+function impPreview(){
+  const sum=document.getElementById('impmap-summary'), pv=document.getElementById('impmap-preview');
+  const btn=document.getElementById('impmap-go'), btxt=document.getElementById('impmap-go-txt');
+  const loanCol=_imp.map.loan;
+  if(!_imp.rows.length){
+    sum.innerHTML='<span style="color:#dc2626">⚠ No rows found. Try a different sheet or change the “Header is on row” number.</span>';
+    pv.innerHTML=''; btn.disabled=true; btxt.textContent='Import'; return;
+  }
+  const mapped=IMP_FIELDS.filter(f=>_imp.map[f.id]);
+  if(!loanCol){
+    sum.innerHTML='<span style="color:#dc2626">⚠ Pick the <b>Loan Number</b> column — without it every row would be skipped.</span>';
+  } else {
+    const existing=new Set(DB.records.map(r=>_normLoan(getLoan(r))));
+    const seen=new Set(); let noLoan=0,dup=0,isNew=0,isOld=0;
+    _imp.rows.forEach(r=>{
+      const v=_normLoan(r[loanCol]);
+      if(!v){noLoan++;return;}
+      if(seen.has(v)){dup++;return;}
+      seen.add(v);
+      if(existing.has(v)) isOld++; else isNew++;
+    });
+    _imp._stats={noLoan,dup,isNew,isOld};
+    sum.innerHTML=`<b>${_imp.rows.length.toLocaleString()}</b> rows → <b style="color:var(--green)">${isNew.toLocaleString()} new</b> · <b style="color:#b45309">${isOld.toLocaleString()} existing (will be updated)</b>`+(dup?` · ${dup.toLocaleString()} duplicate loan no. in file`:'')+(noLoan?` · <span style="color:#dc2626">${noLoan.toLocaleString()} rows have no loan number (skipped)</span>`:'')+`. Preview of first 10 rows:`;
+  }
+  pv.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>`+
+    `<th style="position:sticky;top:0;background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);color:var(--text3)">#</th>`+
+    mapped.map(f=>`<th style="position:sticky;top:0;background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${_impEsc(f.label)}<div style="font-weight:400;font-size:10px;color:var(--text3)">${_impEsc(_imp.map[f.id])}</div></th>`).join('')+
+    `</tr></thead><tbody>`+
+    _imp.rows.slice(0,10).map((r,i)=>`<tr><td style="padding:5px 8px;border-bottom:1px solid var(--border);color:var(--text3)">${i+1}</td>`+
+      mapped.map(f=>{const v=r[_imp.map[f.id]]; const empty=(v===undefined||v===null||String(v).trim()==='');
+        return `<td style="padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap${empty&&f.req?';background:#fee2e2':''}">${empty?'<span style="color:var(--text3)">—</span>':_impEsc(v)}</td>`;}).join('')+`</tr>`).join('')+
+    `</tbody></table>`;
+  btn.disabled=!loanCol;
+  btxt.textContent=loanCol?`Import ${_imp.rows.length.toLocaleString()} rows`:'Import';
+}
+function impCancel(){
+  document.getElementById('impmap-modal').style.display='none';
+  _imp=null;
+  const fi=document.getElementById('file-input'); if(fi) fi.value='';
+}
+async function impConfirm(){
+  if(!_imp||!_imp.map.loan) return;
+  const {file,rows}=_imp, map={..._imp.map};
+  const info=_imp.kind==='csv'?`CSV parsed: ${rows.length} rows`:`Sheet "${document.getElementById('impmap-sheet').value}" parsed: ${rows.length} rows (header on row ${document.getElementById('impmap-hrow').value})`;
+  if(document.getElementById('impmap-remember').checked){ try{ localStorage.setItem(_impStore(),JSON.stringify(map)); }catch(e){} }
+  document.getElementById('impmap-modal').style.display='none';
+  _imp=null;
+  await importProcess(file, rows, map, info);
+}
+async function importProcess(file, rows, impMap, srcInfo){
   const prog = document.getElementById('import-progress');
   prog.style.display='block';
   const log = document.getElementById('import-log');
@@ -6346,29 +6552,9 @@ async function importFile(file){
     log.scrollTop=log.scrollHeight;
   };
   addLog(`📂 Reading file: ${file.name}`);
-  status.textContent='Reading file...';
-  fill.style.width='10%';pct.textContent='10%';
-  let rows = [];
-  try{
-    if(file.name.match(/\.csv$/i)){
-      const text = await file.text();
-      rows = parseCSV(text);
-      addLog(`✓ CSV parsed`,`log-ok`);
-    } else {
-      const ab = await file.arrayBuffer();
-      const wb = XLSX.read(ab,{type:'array'});
-      addLog(`✓ Workbook read — sheets: ${wb.SheetNames.join(', ')}`,`log-ok`);
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      rows = XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
-      // Sanitize all keys — Excel column headers may contain forbidden Firebase chars
-      rows = rows.map(sanitizeRecord);
-      addLog(`✓ Sheet parsed: ${rows.length} rows`,`log-ok`);
-    }
-  } catch(err){
-    addLog(`❌ Error: ${err.message}`,'log-warn');
-    toast('Import failed: '+err.message,'error');
-    return;
-  }
+  if(srcInfo) addLog(`✓ ${srcInfo}`,`log-ok`);
+  const _mapped = IMP_FIELDS.filter(f=>impMap[f.id]).map(f=>f.label+' ← '+impMap[f.id]);
+  addLog(`✓ Columns mapped: ${_mapped.join(' · ')}`,`log-ok`);
   if(!rows.length){addLog('⚠ No data found','log-warn');toast('No data found in file','warning');return;}
   fill.style.width='40%';pct.textContent='40%';
   status.textContent=`Processing ${rows.length} records...`;
@@ -6383,6 +6569,7 @@ async function importFile(file){
     const r = rows[i];
     r._alloc = allocName;
     r._imported = new Date().toISOString();
+    impApplyMap(r, impMap);
     const loan = getLoan(r);
     if(!loan){skipped++;continue;}
     const loanKey = _normLoan(loan);
