@@ -405,6 +405,39 @@ input[type="date"].pill-date:focus{border-color:var(--green);box-shadow:0 0 0 3p
 input[type="date"].pill-date::-webkit-calendar-picker-indicator{
   filter:invert(70%) sepia(20%) saturate(400%) hue-rotate(60deg);cursor:pointer;
 }
+.uf-rcpt-wrap{border:1px dashed var(--border2);border-radius:var(--r2);padding:10px 12px;margin:-4px 0 14px;background:var(--bg3)}
+.uf-pay{padding:8px 0;border-bottom:1px solid var(--border)}
+.uf-pay:last-of-type{border-bottom:none}
+.uf-pay-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.uf-pay-top b{font-size:12px;color:var(--text2);min-width:74px}
+.uf-pay-top input[type=number]{width:120px;padding:6px 8px;font-size:13px}
+.uf-pay-amt{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--green);font-size:13px}
+.uf-att{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border2);background:var(--bg4);color:var(--text);border-radius:var(--r2);padding:5px 10px;font-size:12px;cursor:pointer}
+.uf-att:hover{border-color:var(--green)}
+.uf-att .material-icons-round{font-size:15px}
+.uf-x{cursor:pointer;color:var(--text3);font-size:18px}
+.uf-x:hover{color:var(--red)}
+.uf-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.uf-thumbs .pt{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--border2)}
+.uf-thumbs .pt img{width:100%;height:100%;object-fit:cover}
+.uf-thumbs .pt span{position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border-radius:50%;width:18px;height:18px;font-size:13px;line-height:18px;text-align:center;cursor:pointer}
+.rcpt-chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border2);background:var(--bg3);border-radius:4px;padding:1px 8px;font-size:11px;color:var(--green);cursor:pointer;white-space:nowrap}
+.rcpt-chip:hover{border-color:var(--green)}
+.rcpt-chip .material-icons-round{font-size:13px}
+.rcpt-chip.add{color:var(--text3)}
+.call-stats-wrap{margin-bottom:14px}
+.call-stats-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px;color:var(--text3)}
+.call-stats-head select{background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:5px 8px;font-size:12px;color:var(--text);cursor:pointer;outline:none}
+.call-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cs-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:border-color .2s,transform .2s}
+.cs-card:hover{border-color:rgba(49,214,125,0.45);transform:translateY(-2px)}
+.cs-card.active{border-color:var(--green);box-shadow:0 0 0 2px var(--glow)}
+.cs-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);font-weight:600}
+.cs-val{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;color:var(--text);margin-top:4px;line-height:1.1}
+.cs-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.cs-card.cs-ok .cs-val{color:#5fd68a}
+.cs-card.cs-bad .cs-val{color:#f0a04b}
+@media(max-width:900px){.call-stats{grid-template-columns:repeat(2,1fr)}}
 .record-count{
   font-family:'JetBrains Mono',monospace;font-size:12px;
   color:var(--text3);margin-left:auto;
@@ -1069,6 +1102,13 @@ canvas{max-width:100%}
 .tl-remark{font-size:12px;color:var(--text2);margin-top:4px;font-style:italic}
 .tl-delete{font-size:16px;color:var(--text3);cursor:pointer;padding:2px;border-radius:4px;transition:color .15s;flex-shrink:0}
 .tl-delete:hover{color:var(--red)}
+.tl-actions{display:flex;align-items:flex-start;gap:4px;flex-shrink:0}
+.tl-edit{font-size:16px;color:var(--text3);cursor:pointer;padding:2px;border-radius:4px;transition:color .15s;flex-shrink:0}
+.tl-edit:hover{color:var(--green)}
+.tl-remark.tl-fb{font-style:normal;color:var(--text);background:var(--bg3,rgba(0,0,0,.04));border-left:3px solid var(--green);padding:5px 9px;border-radius:0 6px 6px 0;white-space:pre-wrap;word-break:break-word}
+.tl-remark-empty{font-style:normal;color:var(--text3);cursor:pointer;display:inline-block;border-bottom:1px dashed var(--text3)}
+.tl-remark-empty:hover{color:var(--green);border-bottom-color:var(--green)}
+.tl-edited{font-size:10px;color:var(--text3);margin-left:6px;font-weight:400}
 .act-btn .act-date{display:block;font-size:9px;color:var(--green);font-family:'JetBrains Mono',monospace;letter-spacing:0;font-weight:400;margin-top:2px;text-transform:none;white-space:nowrap}
 .dropdown{position:relative;display:inline-block}
 .dropdown-menu{
@@ -2626,6 +2666,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 .npc-item:hover{background:#f1f5f9}
 /* keep camera / photo viewers dark (they sit over live video / images) */
 #expense-photo-modal{background:rgba(15,23,42,.88)}
+#uf-modal input,#uf-modal textarea{-webkit-user-select:text;user-select:text}
 </style>
 <style id="admin-login-theme">
 /* ===== Admin Panel login — separate, darker "control room" look ===== */
@@ -3201,6 +3242,16 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="page-sub">All imported loan accounts</div>
     </div>
     <div style="display:flex;gap:8px">
+      <button class="top-btn accent" onclick="document.getElementById('fb-import-file').click()" title="Upload your MANBA Excel — calling feedback, status and PTP are read and filled into the matching cases automatically">
+        <span class="material-icons-round mi">auto_fix_high</span>Import Feedback
+      </button>
+      <input type="file" id="fb-import-file" accept=".xlsx,.xls,.xlsm,.csv" style="display:none" onchange="importFeedbackExcel(this.files[0]);this.value=''">
+      <button class="top-btn" onclick="exportFeedbackExcel()" title="Download all cases with calling feedback till today (BKT 2 / BKT 3 Excel)">
+        <span class="material-icons-round mi">fact_check</span>Feedback Excel
+      </button>
+      <button class="top-btn accent" onclick="openAddCaseModal()" title="Add an extra case manually after allocation — the total case count increases">
+        <span class="material-icons-round mi">add_circle</span>Add Case
+      </button>
       <div class="dropdown">
         <button class="top-btn">
           <span class="material-icons-round mi">download</span>Export
@@ -3210,6 +3261,23 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
           <div class="dropdown-item" onclick="exportData('json')"><span class="material-icons-round mi">code</span>Export JSON</div>
         </div>
       </div>
+    </div>
+  </div>
+  <div class="call-stats-wrap">
+    <div class="call-stats-head">
+      <span class="material-icons-round" style="font-size:16px">call</span><b style="color:var(--text2)">Calling progress</b>
+      <select id="cs-period" onchange="applyFilters()">
+        <option value="ever">All time</option>
+        <option value="today">Today</option>
+        <option value="week">Last 7 days</option>
+      </select>
+      <span>(follows the filters below; click a card to filter)</span>
+    </div>
+    <div class="call-stats" id="call-stats">
+      <div class="cs-card cs-ok" id="cs-called" onclick="csQuick('called',0)"><div class="cs-label">Called cases</div><div class="cs-val">0</div><div class="cs-sub"></div></div>
+      <div class="cs-card cs-bad" id="cs-uncalled" onclick="csQuick('uncalled',0)"><div class="cs-label">Uncalled cases</div><div class="cs-val">0</div><div class="cs-sub"></div></div>
+      <div class="cs-card" id="cs-b2" onclick="csQuick('called',2)"><div class="cs-label">BKT 2 called</div><div class="cs-val">0</div><div class="cs-sub"></div></div>
+      <div class="cs-card" id="cs-b3" onclick="csQuick('called',3)"><div class="cs-label">BKT 3 called</div><div class="cs-val">0</div><div class="cs-sub"></div></div>
     </div>
   </div>
   <div class="acc-filter-toolbar">
@@ -3224,6 +3292,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <option value="High Priority">High Priority</option>
         <option value="Follow Up">Follow Up</option>
         <option value="Closed">Closed</option>
+      </select>
+      <select class="filter-select" id="f-callstat" onchange="applyFilters()" title="Filter by calling status">
+        <option value="">All Calls</option>
+        <option value="called">📞 Called</option>
+        <option value="uncalled">📵 Uncalled</option>
       </select>
       <button class="filter-btn" id="acc-more-filters-btn" onclick="openAccFilterDrawer()" style="position:relative">
         <span class="material-icons-round" style="font-size:14px">tune</span>More Filters
@@ -3292,6 +3365,9 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
             </optgroup>
             <optgroup label="── Pending Work ──">
               <option value="no-activity:today">⏳ Not Worked Today</option>
+              <option value="uncalled:ever">📵 Uncalled Cases (never called)</option>
+              <option value="uncalled:today">📵 Not Called Today</option>
+              <option value="uncalled:week">📵 Not Called This Week</option>
             </optgroup>
           </select>
         </div>
@@ -4119,6 +4195,36 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <tbody id="rv-tbody"></tbody>
       <tfoot id="rv-tfoot"></tfoot>
     </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="ac-modal">
+  <div class="modal" style="width:680px;max-height:90vh;overflow:auto">
+    <h3>Add Extra Case</h3>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">Adds a new case to the current allocation. It starts as a Fresh case and the total case count increases by 1.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="form-field"><label>Loan Number *</label><input type="text" id="ac-loan" placeholder="e.g. PA18001" style="text-transform:uppercase"></div>
+      <div class="form-field"><label>Customer Name *</label><input type="text" id="ac-cust" placeholder=""></div>
+      <div class="form-field"><label>Mobile Number</label><input type="tel" id="ac-mob" placeholder=""></div>
+      <div class="form-field"><label>Vehicle No</label><input type="text" id="ac-veh" placeholder="MH04XX0000" style="text-transform:uppercase"></div>
+      <div class="form-field"><label>Manufacturer / Make</label><input type="text" id="ac-mfr" placeholder="e.g. HONDA"></div>
+      <div class="form-field"><label>Vehicle / Model</label><input type="text" id="ac-product" placeholder=""></div>
+      <div class="form-field"><label>EMI Amount ₹</label><input type="number" id="ac-emi" placeholder="" min="0" step="any"></div>
+      <div class="form-field"><label>Bucket (BKT)</label><input type="text" id="ac-bkt" placeholder="e.g. 2"></div>
+      <div class="form-field"><label>Bounce Months</label><input type="text" id="ac-bmonths" placeholder="e.g. October 2026 November 2026"></div>
+      <div class="form-field"><label>DPD</label><input type="text" id="ac-dpd" placeholder=""></div>
+      <div class="form-field"><label>POS ₹</label><input type="number" id="ac-pos" placeholder="" min="0" step="any"></div>
+      <div class="form-field"><label>TOS ₹</label><input type="number" id="ac-tos" placeholder="" min="0" step="any"></div>
+      <div class="form-field"><label>Area</label><input type="text" id="ac-area" placeholder=""></div>
+      <div class="form-field"><label>Zone</label><input type="text" id="ac-zone" placeholder=""></div>
+      <div class="form-field"><label>Engine No</label><input type="text" id="ac-engine" placeholder="" style="text-transform:uppercase"></div>
+      <div class="form-field"><label>Chassis No</label><input type="text" id="ac-chassis" placeholder="" style="text-transform:uppercase"></div>
+      <div class="form-field" style="grid-column:1/-1"><label>Address</label><input type="text" id="ac-address"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="closeAddCaseModal()">Cancel</button>
+      <button class="top-btn accent" id="ac-save-btn" onclick="saveAddCase()">Add Case</button>
+    </div>
   </div>
 </div>
 
@@ -5103,6 +5209,80 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   </div>
 </div>
 
+<!-- UPDATE FILE MODAL -->
+<div class="modal-overlay" id="uf-modal">
+  <div class="modal">
+    <h3>Update Case</h3>
+    <input type="hidden" id="uf-loan">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Calling Remark Date &amp; Time</label>
+        <input type="datetime-local" id="uf-dt">
+      </div>
+      <div class="form-field">
+        <label>PTP Date</label>
+        <input type="date" id="uf-ptp-date">
+      </div>
+      <div class="form-field">
+        <label>PTP Amt (₹)</label>
+        <input type="number" id="uf-ptp-amt" min="0" placeholder="e.g. 5000">
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div class="form-field">
+        <label>Amt Collected (₹)</label>
+        <input type="number" id="uf-coll-amt" min="0" placeholder="Leave blank if none" oninput="ufAmtChanged()">
+      </div>
+      <div class="form-field">
+        <label>Collected Date</label>
+        <input type="date" id="uf-coll-date">
+      </div>
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Payment Mode</label>
+        <select id="uf-coll-mode"><option>GPAY to Bank</option><option>Collected to Agency</option><option>ECS</option></select>
+      </div>
+    </div>
+    <div id="uf-rcpt-wrap" class="uf-rcpt-wrap" style="display:none">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:4px">Attach receipt photos for each payment (as many as you need). Got another payment? Add it below &mdash; each gets its own receipts.</div>
+      <div id="uf-pay-list"></div>
+      <button type="button" class="top-btn" onclick="ufAddPay()" style="margin-top:6px"><span class="material-icons-round mi">add</span>Add another payment</button>
+      <input type="file" id="uf-rcpt-file" accept="image/*" multiple style="display:none" onchange="ufFilePicked(this)">
+    </div>
+    <div class="form-field" style="margin-bottom:14px">
+      <label>Calling Remark <span class="uf-req" style="color:var(--red)">*</span> <span style="font-weight:400;color:var(--text3)">(code)</span></label>
+      <select id="uf-remark-code" onchange="_rcOnPick(this)"></select>
+    </div>
+    <div class="form-field" style="margin-bottom:14px">
+      <label>Calling Feedback <span class="uf-req" style="color:var(--red)">*</span></label>
+      <div class="ai-ta-wrap">
+        <textarea id="uf-remark" rows="3" placeholder="Customer said..." style="padding-right:132px" oninput="_rcAutoSuggest()"></textarea>
+        <div class="ta-toolbar">
+          <button type="button" class="ta-tool-btn lang-btn" onclick="cycleVoiceLang(this)" title="Speech language — tap to change">HI</button>
+          <button type="button" class="ta-tool-btn mic-btn" onclick="toggleVoiceNote('uf-remark',this)" title="Speak your note"><span class="material-icons-round mi">mic</span></button>
+          <button type="button" class="ta-tool-btn ai-rephrase-btn" onclick="rephraseWithAI('uf-remark',this)" title="Rephrase with AI"><span class="material-icons-round mi">auto_fix_high</span>AI</button>
+        </div>
+      </div>
+    </div>
+    <div class="form-field" style="margin-bottom:6px" id="uf-status-box">
+      <label>Status <span style="color:var(--red)">*</span></label>
+      <div style="display:flex;gap:10px">
+        <label id="uf-st-active" class="contact-opt" style="gap:8px;display:inline-flex;align-items:center;cursor:pointer">
+          <input type="radio" name="uf-st" value="Active" onchange="setUFStatus(this.value)" style="width:18px;height:18px;accent-color:#2ecc71;cursor:pointer;margin:0"> Active
+        </label>
+        <label id="uf-st-inactive" class="contact-opt" style="gap:8px;display:inline-flex;align-items:center;cursor:pointer">
+          <input type="radio" name="uf-st" value="Not Active" onchange="setUFStatus(this.value)" style="width:18px;height:18px;accent-color:#e74c3c;cursor:pointer;margin:0"> Not Active
+        </label>
+      </div>
+      <div id="uf-status-err" style="display:none;color:var(--red);font-size:12px;font-weight:600;margin-top:4px">Please select Active or Not Active to continue</div>
+      <input type="hidden" id="uf-status" value="">
+    </div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="closeUpdateFileModal()">Cancel</button>
+      <button class="top-btn accent" onclick="saveUpdateFile()">Save Update</button>
+    </div>
+  </div>
+</div>
+
 <!-- SETTLEMENT MODAL -->
 <div class="modal-overlay" id="settle-modal">
   <div class="modal">
@@ -5333,8 +5513,12 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <label>Date &amp; Time</label>
       <input type="datetime-local" id="action-modal-dt">
     </div>
+    <div class="action-modal-field" id="action-modal-code-wrap" style="display:none">
+      <label>Calling Remark <span style="font-weight:400;color:var(--text3)">(code)</span></label>
+      <select id="action-modal-code" style="width:100%"></select>
+    </div>
     <div class="action-modal-field">
-      <label>Remark (optional)</label>
+      <label id="action-modal-remark-label">Remark (optional)</label>
       <div class="ai-ta-wrap">
         <textarea id="action-modal-remark" rows="2" placeholder="e.g. Customer promised to pay by Friday…" style="padding-right:132px"></textarea>
         <div class="ta-toolbar">
@@ -5344,6 +5528,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         </div>
       </div>
     </div>
+    <div id="action-modal-hint" style="display:none;font-size:11px;color:var(--text3);margin:-4px 0 8px">PTP / collection / status details on this entry are kept as they are.</div>
     <div style="display:flex;gap:10px;margin-top:6px">
       <button class="top-btn accent" onclick="saveActionEntry()" style="flex:1">
         <span class="material-icons-round mi">save</span>Save
@@ -6779,7 +6964,7 @@ function populateFilters(){
     const cur = el.value;
     const vals = fn();
     el.innerHTML = `<option value="">${label}</option>`;
-    vals.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o)});
+    vals.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=(id==='f-bucket'&&/^\d+(\.\d+)?$/.test(String(v).trim()))?'BKT '+parseFloat(v):v;el.appendChild(o)});
     if(cur && vals.includes(cur)) el.value=cur;
   });
   // Allocation filter
@@ -7037,6 +7222,62 @@ function _togglePTPFields(loan){
   if(fields) fields.style.display = enabled ? 'grid' : 'none';
 }
 
+// CALLING STATS (Called / Uncalled / BKT 2 called / BKT 3 called)
+function _csIsCalled(loan, period, todayStart, weekStart, now){
+  const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done');
+  if(!calls.length) return false;
+  if(period==='ever') return true;
+  const from = period==='today' ? todayStart : weekStart;
+  return calls.some(a=>{ const d=new Date(a.ts); return d>=from && d<=now; });
+}
+let _csState=null;
+function csRefresh(){
+  if(!_csState) return;
+  const now=new Date(), t=new Date(now); t.setHours(0,0,0,0);
+  const w=new Date(now-6*864e5); w.setHours(0,0,0,0);
+  _csRender(_csState.pool, document.getElementById('cs-period')?.value||'ever', t, w, now, document.getElementById('f-callstat')?.value||'');
+}
+function _csRender(pool, period, todayStart, weekStart, now, activeFilter){
+  _csState={pool:pool};
+  let called=0, b2=0, b3=0, b2t=0, b3t=0;
+  pool.forEach(r=>{
+    const c = _csIsCalled(getLoan(r), period, todayStart, weekStart, now);
+    const b = getBounceCount(r);
+    if(c) called++;
+    if(b===2){ b2t++; if(c) b2++; }
+    if(b===3){ b3t++; if(c) b3++; }
+  });
+  const total = pool.length;
+  const set = (id, val, sub, on)=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.querySelector('.cs-val').textContent = val.toLocaleString();
+    el.querySelector('.cs-sub').textContent = sub;
+    el.classList.toggle('active', !!on);
+  };
+  const pct = (a,b)=> b ? Math.round(a*100/b)+'%' : '0%';
+  const bk = (document.getElementById('f-bucket')?.value||'');
+  const bkNum = parseFloat(bk)||0;
+  set('cs-called', called, pct(called,total)+' of '+total.toLocaleString()+' cases', activeFilter==='called' && !bkNum);
+  set('cs-uncalled', total-called, pct(total-called,total)+' of '+total.toLocaleString()+' cases', activeFilter==='uncalled');
+  set('cs-b2', b2, 'of '+b2t.toLocaleString()+' BKT 2 · '+(b2t-b2).toLocaleString()+' uncalled', activeFilter==='called' && bkNum===2);
+  set('cs-b3', b3, 'of '+b3t.toLocaleString()+' BKT 3 · '+(b3t-b3).toLocaleString()+' uncalled', activeFilter==='called' && bkNum===3);
+}
+// Click on a stat card: set the calling filter (and bucket, if the card is bucket-specific). Click again to clear.
+function csQuick(mode, bkt){
+  const cs = document.getElementById('f-callstat');
+  const fb = document.getElementById('f-bucket');
+  const same = cs.value===mode && (!bkt ? true : (parseFloat(fb.value)||0)===bkt);
+  if(same){
+    cs.value=''; if(bkt) fb.value='';
+  } else {
+    cs.value=mode;
+    if(bkt){
+      const opt = Array.from(fb.options).find(o=>o.value && (parseFloat(o.value)||0)===bkt);
+      fb.value = opt ? opt.value : '';
+    } else if(fb.value && (parseFloat(fb.value)||0)) { /* keep any bucket already chosen */ }
+  }
+  applyFilters();
+}
 // RECORDS
 function applyFilters(){
   const fBucket = document.getElementById('f-bucket')?.value||'';
@@ -7049,6 +7290,9 @@ function applyFilters(){
   const fActivity = document.getElementById('f-activity')?.value||'';
   const fContact = document.getElementById('f-contact')?.value||'';
   const fPTP = document.getElementById('f-ptp')?.value||'';
+  const fCallStat = document.getElementById('f-callstat')?.value||'';
+  const csPeriod = document.getElementById('cs-period')?.value||'ever';
+  const _statPool = [];
   const q = (document.getElementById('global-search')?.value||'').toLowerCase().trim();
 
   // Helper: get date boundaries
@@ -7124,6 +7368,14 @@ function applyFilters(){
         const from = period==='today' ? todayStart : period==='yesterday' ? yesterdayStart : weekStart;
         const to   = period==='yesterday' ? todayStart : now;
         if(!_loanCollectedInRange(loan, from, to)) return false;
+      } else if(cat==='uncalled'){
+        const period = rest[0];
+        const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done');
+        if(period==='ever'){ if(calls.length) return false; }
+        else {
+          const from = period==='today' ? todayStart : weekStart;
+          if(calls.some(a=>_inRange(a.ts, from, now))) return false;
+        }
       } else if(cat==='no-activity'){
         const hasAct = _loanActionsInRange(loan, todayStart, now);
         const hasColl = _loanCollectedInRange(loan, todayStart, now);
@@ -7132,8 +7384,16 @@ function applyFilters(){
     }
     // Flag filter
     if(_showFlaggedOnly && !DB.flags[getLoan(r)]) return false;
+    // Calling status (quick filter + stats pool: stats follow every other filter)
+    _statPool.push(r);
+    if(fCallStat){
+      const _isCalled = _csIsCalled(getLoan(r), csPeriod, todayStart, weekStart, now);
+      if(fCallStat==='called' && !_isCalled) return false;
+      if(fCallStat==='uncalled' && _isCalled) return false;
+    }
     return true;
   });
+  _csRender(_statPool, csPeriod, todayStart, weekStart, now, fCallStat);
   // Always sort flagged cases to top (unless explicitly sorting something else)
   if(!sortField || sortField === 'flagged') {
     filteredRecords.sort((a,b)=>{
@@ -7159,7 +7419,7 @@ function applyFilters(){
   renderRecordTable();
 }
 function clearFilters(){
-  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp'].forEach(id=>{
+  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat'].forEach(id=>{
     const el=document.getElementById(id);if(el)el.value='';
   });
   const gs = document.getElementById('global-search');
@@ -7246,6 +7506,7 @@ const _MANBA_THEAD='<tr>'+
   '<th>Status</th><th>Contact</th><th>PTP</th></tr>';
 let _stdTheadHTML=null;
 function renderRecordTable(){
+  try{ csRefresh(); }catch(e){}
   // Activity filter banner
   const fActivity = document.getElementById('f-activity')?.value||'';
   let banner = document.getElementById('activity-filter-banner');
@@ -7280,6 +7541,9 @@ function renderRecordTable(){
     'collected:yesterday':'Showing collections recorded yesterday',
     'collected:week':'Showing collections this week',
     'no-activity:today':'Showing cases NOT yet worked today',
+    'uncalled:ever':'Showing uncalled cases (no call logged yet)',
+    'uncalled:today':'Showing cases not called today',
+    'uncalled:week':'Showing cases not called this week',
   };
   if(fActivity && activityLabels[fActivity]){
     banner.style.display = 'flex';
@@ -7433,25 +7697,14 @@ function openDetail(loan){
   const otherFields = allFields.filter(k=>!knownFieldNames.has(k));
   let bodyHTML = `
     <div style="margin-bottom:14px">
-      <div class="action-grid" id="action-grid-${loan}">
-        ${['Call Done','Visit Done','Customer Met','Vehicle Seen','Vehicle Seized','PTP Taken','Paid','Closed'].map(a=>{
-          const entries = actions.filter(x=>x.type===a);
-          const done = entries.length > 0;
-          const lastEntry = entries[entries.length-1];
-          const lastDate = lastEntry ? new Date(lastEntry.ts).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}) : '';
-          const count = entries.length > 1 ? ` (${entries.length})` : '';
-          return `<button class="act-btn ${done?'done':''}" onclick="openActionModal('${loan}','${a}')">
-            <span class="material-icons-round mi">${actionIcon(a)}</span>
-            <span>${a}${count}</span>
-            ${lastDate?`<span class="act-date">${lastDate}</span>`:''}
-          </button>`;
-        }).join('')}
-      </div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
         <select id="status-sel-${loan}" class="filter-select" onchange="setStatus('${loan}',this.value)" style="min-width:140px">
           ${['Fresh','Pending','High Priority','Follow Up','Closed'].map(s=>`<option ${meta.status===s?'selected':''}>${s}</option>`).join('')}
         </select>
         <button class="act-btn" onclick="openFUModal('${loan}')"><span class="material-icons-round mi">event_available</span>Schedule Follow-up</button>
+        <button class="top-btn accent" onclick="openUpdateFileModal('${loan}')" style="padding:11px 22px;font-size:14px;font-weight:700;border-radius:10px;gap:8px;min-width:170px;justify-content:center"><span class="material-icons-round mi" style="font-size:20px">edit_note</span>Update Case</button>
+        ${meta.callRemark?`<span title="Calling Remark" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;background:rgba(243,187,61,.14);color:var(--gold);border:1px solid rgba(243,187,61,.35)">${meta.callRemark}</span> `:''}
+        ${meta.fileStatus?`<span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;${meta.fileStatus==='Active'?'background:rgba(46,204,113,0.14);color:var(--green);border:1px solid var(--green)':'background:rgba(231,76,60,0.12);color:var(--red);border:1px solid var(--red)'}">${meta.fileStatus==='Active'?'● Active':'● Not Active'}</span>`:''}
       </div>
 
       ${meta.isSettled && meta.settlement ? `
@@ -7550,14 +7803,19 @@ function openDetail(loan){
     const allActions = [...actions].sort((a,b)=>new Date(b.ts)-new Date(a.ts));
     bodyHTML+=`<div class="detail-section"><h4><span class="material-icons-round" style="font-size:14px">timeline</span>Activity Timeline</h4><div class="timeline">`;
     allActions.forEach((a,i)=>{
+      const _fb = _tlFeedback(loan,a);
+      const _canFb = ['Call Done','Visit Done','Customer Met','File Update'].includes(a.type);
       bodyHTML+=`<div class="tl-item">
         <span class="material-icons-round tl-icon">${actionIcon(a.type)}</span>
         <div class="tl-content">
-          <div class="tl-type">${a.type}</div>
+          <div class="tl-type">${a.type}${a.remarkCode?` <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:rgba(243,187,61,.15);color:var(--gold)">${_tlEsc(a.remarkCode)}</span>`:''}${a.edited?'<span class="tl-edited">(edited)</span>':''}</div>
           <div class="tl-date">${new Date(a.ts).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div>
-          ${a.remark?`<div class="tl-remark">"${a.remark}"</div>`:''}
+          ${_fb?`<div class="tl-remark tl-fb">${_tlEsc(_fb)}</div>`:(_canFb?`<div class="tl-remark tl-remark-empty" onclick="openEditActionModal('${loan}',${i})">+ Add feedback</div>`:'')}
         </div>
-        <span class="material-icons-round tl-delete" onclick="deleteActionEntry('${loan}',${i})" title="Remove">delete_outline</span>
+        <div class="tl-actions">
+          <span class="material-icons-round tl-edit" onclick="openEditActionModal('${loan}',${i})" title="Edit">edit</span>
+          <span class="material-icons-round tl-delete" onclick="deleteActionEntry('${loan}',${i})" title="Remove">delete_outline</span>
+        </div>
       </div>`;
     });
     bodyHTML+=`</div></div>`;
@@ -7612,6 +7870,7 @@ function openDetail(loan){
           <span style="background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:1px 8px;font-size:11px">${c.mode}</span>
           <span style="font-family:'JetBrains Mono',monospace;font-size:11px">${c.date}</span>
           ${c.receipt?`<span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3)">#${c.receipt}</span>`:''}
+          ${collProofChip(c, globalIdx)}
           ${c.collectedBy?`<span style="background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:1px 8px;font-size:11px;color:var(--blue)"><span class="material-icons-round" style="font-size:12px;vertical-align:-2px">person</span> ${c.collectedBy}</span>`:''}
           ${pos?`<span style="color:${runRem===0?'var(--green)':'var(--orange)'};font-weight:600;font-size:12px">${runRem===0?(running>pos?'✓ Cleared <span style="color:var(--gold)">(+'+fmt(running-pos)+' excess)</span>':'✓ Cleared'):'Bal: '+fmt(runRem)}</span>`:''}
           <span style="display:flex;gap:6px;margin-left:auto">
@@ -7705,12 +7964,92 @@ function actionIcon(a){
   const m={
     'Call Done':'call','Visit Done':'directions_walk','Customer Met':'person',
     'Vehicle Seen':'visibility','Vehicle Seized':'lock','PTP Taken':'event',
-    'Paid':'payments','Closed':'check_circle'
+    'Paid':'payments','Closed':'check_circle','File Update':'edit_note'
   };
   return m[a]||'check';
 }
-let _actionModalLoan = null, _actionModalType = null;
+let _actionModalLoan = null, _actionModalType = null, _actionEditEntry = null;
+// ---- Activity timeline helpers (feedback display + edit) ----
+function _tlEsc(t){ return String(t==null?'':t).replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function _tlUnesc(t){ return String(t==null?'':t).replace(/&lt;/g,'<').replace(/&gt;/g,'>'); }
+// Imported feedback lives in DB.notes (same timestamp as the Call Done entry) - find it
+function _tlLinkedNote(loan,a){
+  const rm=String(a.remark||'').trim();
+  if(rm && rm!=='Quick-dial') return null;
+  return (DB.notes[loan]||[]).find(n=>n && n.imported && n.text && Math.abs(new Date(n.ts)-new Date(a.ts))<60000) || null;
+}
+function _tlFeedback(loan,a){
+  const rm=String(a.remark||'').trim();
+  if(rm && rm!=='Quick-dial') return rm;
+  const n=_tlLinkedNote(loan,a);
+  return n ? String(n.text).trim() : '';
+}
+const _TL_TAIL_RE=/^([\s\S]*?)((?: \| (?:PTP: |Collected: |Status: ))[\s\S]*)?$/;
+function openEditActionModal(loan, sortedIdx){
+  if(_blockIfViewOnly())return;
+  const sorted=[...(DB.actions[loan]||[])].sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const entry=sorted[sortedIdx];
+  if(!entry) return;
+  _actionModalLoan=loan; _actionModalType=entry.type; _actionEditEntry=entry;
+  document.getElementById('action-modal-label').textContent='Edit '+entry.type;
+  document.getElementById('action-modal-icon').textContent='edit';
+  const d=new Date(entry.ts);
+  document.getElementById('action-modal-dt').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  document.getElementById('action-modal-remark-label').textContent='Calling Feedback';
+  let fb=_tlFeedback(loan,entry), hint=false;
+  if(entry.type==='File Update'){ fb=(_TL_TAIL_RE.exec(String(entry.remark||''))||[])[1]||''; hint=true; }
+  document.getElementById('action-modal-remark').value=_tlUnesc(fb);
+  const showCode=(entry.type==='Call Done'||entry.type==='File Update');
+  document.getElementById('action-modal-code-wrap').style.display=showCode?'':'none';
+  if(showCode){
+    const sel=document.getElementById('action-modal-code');
+    const list=_rcList().slice(); if(entry.remarkCode && !list.includes(entry.remarkCode)) list.push(entry.remarkCode);
+    sel.innerHTML='<option value="">— None —</option>'+list.map(c=>'<option value="'+_tlEsc(c)+'">'+_tlEsc(c)+'</option>').join('');
+    sel.value=entry.remarkCode||'';
+  }
+  document.getElementById('action-modal-hint').style.display=hint?'block':'none';
+  document.getElementById('action-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('action-modal-remark').focus(),100);
+}
+async function saveEditedActionEntry(){
+  const loan=_actionModalLoan, entry=_actionEditEntry;
+  if(!loan||!entry) return;
+  const dt=document.getElementById('action-modal-dt').value;
+  const fb=document.getElementById('action-modal-remark').value.trim();
+  if(!dt){toast('Please select a date','warning');return;}
+  if(entry.type==='File Update' && !fb){toast('Please enter calling feedback','warning');return;}
+  const ts=new Date(dt).toISOString();
+  const note=_tlLinkedNote(loan,entry);   // find BEFORE changing the timestamp
+  if(entry.type==='File Update'){
+    const tail=(_TL_TAIL_RE.exec(String(entry.remark||''))||[])[2]||'';
+    entry.remark=fb+tail;
+  } else if(note){
+    if(fb){ note.text=fb; note.ts=ts; }
+    else { const ni=DB.notes[loan].indexOf(note); if(ni>=0) DB.notes[loan].splice(ni,1); }
+  } else {
+    const wasQuick=String(entry.remark||'').trim()==='Quick-dial';
+    entry.remark = fb || (wasQuick?'Quick-dial':'');
+  }
+  entry.ts=ts;
+  if(document.getElementById('action-modal-code-wrap').style.display!=='none'){
+    const code=(document.getElementById('action-modal-code').value||'').trim().toUpperCase();
+    if(code) entry.remarkCode=code; else delete entry.remarkCode;
+    if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
+    const latest=[...DB.actions[loan]].filter(x=>x.remarkCode).sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
+    if(latest===entry && code) DB.recordMeta[loan].callRemark=code;
+  }
+  entry.edited=true; entry.editedAt=new Date().toISOString();
+  await saveToIDB();
+  closeActionModal();
+  openDetail(loan);
+  try{ renderRecordTable(); }catch(e){}
+  toast('Entry updated','success');
+}
 function openActionModal(loan, type){
+  _actionEditEntry = null;
+  document.getElementById('action-modal-code-wrap').style.display='none';
+  document.getElementById('action-modal-hint').style.display='none';
+  document.getElementById('action-modal-remark-label').textContent='Remark (optional)';
   _actionModalLoan = loan;
   _actionModalType = type;
   document.getElementById('action-modal-label').textContent = type;
@@ -7725,10 +8064,11 @@ function openActionModal(loan, type){
 }
 function closeActionModal(){
   document.getElementById('action-modal').classList.remove('open');
-  _actionModalLoan = null; _actionModalType = null;
+  _actionModalLoan = null; _actionModalType = null; _actionEditEntry = null;
 }
 async function saveActionEntry(){
   if(_blockIfViewOnly())return;
+  if(_actionEditEntry) return saveEditedActionEntry();
   const loan = _actionModalLoan, type = _actionModalType;
   if(!loan||!type) return;
   const dt = document.getElementById('action-modal-dt').value;
@@ -7755,13 +8095,206 @@ async function saveActionEntry(){
     }
   }
 }
+// UPDATE FILE (calling remark + PTP + Active / Not Active status)
+function setUFStatus(v){
+  document.getElementById('uf-status').value=v||'';
+  document.querySelectorAll('input[name="uf-st"]').forEach(r=>{ r.checked = (r.value===v); });
+  document.getElementById('uf-st-active').classList.toggle('sel-contactable', v==='Active');
+  document.getElementById('uf-st-inactive').classList.toggle('sel-noncontactable', v==='Not Active');
+  const err=document.getElementById('uf-status-err'); if(err && v) err.style.display='none';
+}
+// ===== UPDATE CASE: multiple payments, each with its own receipt photos =====
+let _ufPays=[{amt:'',proofs:[]}];
+let _ufPickIdx=0;
+function ufReset(){ _ufPays=[{amt:'',proofs:[]}]; const w=document.getElementById('uf-rcpt-wrap'); if(w) w.style.display='none'; ufRender(); }
+function ufAmtChanged(){
+  const v=parseFloat(document.getElementById('uf-coll-amt').value)||0;
+  document.getElementById('uf-rcpt-wrap').style.display = v>0 ? 'block' : 'none';
+  // Payment collection: remark code & feedback become optional
+  document.querySelectorAll('#uf-modal .uf-req').forEach(e=>e.style.display = v>0 ? 'none' : '');
+  ufRender();
+}
+function ufRender(){
+  const el=document.getElementById('uf-pay-list'); if(!el) return;
+  const a0=parseFloat(document.getElementById('uf-coll-amt')?.value)||0;
+  el.innerHTML=_ufPays.map((p,i)=>{
+    const head = i===0
+      ? `<b>Payment 1</b><span class="uf-pay-amt">₹${a0.toLocaleString('en-IN')}</span>`
+      : `<b>Payment ${i+1}</b><input type="number" min="0" placeholder="Amount ₹" value="${p.amt||''}" oninput="ufSetAmt(${i},this.value)">`;
+    const rm = i>0 ? `<span class="material-icons-round uf-x" title="Remove this payment" onclick="ufRemovePay(${i})">close</span>` : '';
+    const th = (p.proofs||[]).map((d,j)=>`<div class="pt"><img src="${d}"><span title="Remove" onclick="ufRemoveProof(${i},${j})">×</span></div>`).join('');
+    return `<div class="uf-pay"><div class="uf-pay-top">${head}<button type="button" class="uf-att" onclick="ufPick(${i})"><span class="material-icons-round">add_photo_alternate</span>${(p.proofs||[]).length?'Add more receipts ('+p.proofs.length+')':'Attach receipts'}</button>${rm}</div>${th?`<div class="uf-thumbs">${th}</div>`:''}</div>`;
+  }).join('');
+}
+function ufSetAmt(i,v){ if(_ufPays[i]) _ufPays[i].amt=v; }
+function ufAddPay(){ _ufPays.push({amt:'',proofs:[]}); ufRender(); }
+function ufRemovePay(i){ if(i>0) _ufPays.splice(i,1); ufRender(); }
+function ufRemoveProof(i,j){ if(_ufPays[i]) _ufPays[i].proofs.splice(j,1); ufRender(); }
+function ufPick(i){ _ufPickIdx=i; const f=document.getElementById('uf-rcpt-file'); f.value=''; f.click(); }
+async function ufUploadFiles(i,files){
+  for(const f of Array.from(files||[])){
+    try{ const d=await _fpCompress(f); if(_ufPays[i]) _ufPays[i].proofs.push(d); }
+    catch(e){ toast((f.name||'File')+': '+e.message,'error'); }
+  }
+  ufRender();
+}
+function ufFilePicked(inp){ ufUploadFiles(_ufPickIdx, inp.files); inp.value=''; }
+// Ctrl+V a screenshot into the Update Case form -> goes to the last payment
+document.addEventListener('paste',e=>{
+  const m=document.getElementById('uf-modal'); const w=document.getElementById('uf-rcpt-wrap');
+  if(!m || !m.classList.contains('open') || !w || w.style.display==='none') return;
+  const imgs=Array.from((e.clipboardData&&e.clipboardData.items)||[]).filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());
+  if(imgs.length){ e.preventDefault(); ufUploadFiles(_ufPays.length-1, imgs); }
+});
+// View / add receipts on a saved collection entry
+function collViewProof(id){ fpViewProof('coll', id); }
+function collAttachProof(idx){
+  if(_blockIfViewOnly())return;
+  const c=DB.collections[idx]; if(!c) return;
+  let inp=document.getElementById('coll-proof-file');
+  if(!inp){ inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.multiple=true; inp.id='coll-proof-file'; inp.style.display='none'; document.body.appendChild(inp); }
+  inp.value='';
+  inp.onchange=async function(){
+    const files=Array.from(inp.files||[]); if(!files.length) return;
+    if(!c.id) c.id='col_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    toast('Uploading receipts…','warning');
+    const out=[]; for(const f of files){ try{ out.push(await _fpCompress(f)); }catch(e){ toast((f.name||'File')+': '+e.message,'error'); } }
+    if(!out.length) return;
+    c.proofCount=(c.proofCount||0)+out.length;
+    await saveToIDB();
+    await _fpSaveProofs('coll', c.id, out);
+    try{ renderCollectionTable(); }catch(e){}
+    try{ if(c.loan) openDetail(c.loan); }catch(e){}
+    toast('Receipts attached','success');
+  };
+  inp.click();
+}
+function collProofChip(c, idx){
+  const n=c.proofCount||0;
+  if(n>0 && c.id) return `<span class="rcpt-chip" title="View receipts" onclick="event.stopPropagation();collViewProof('${c.id}')"><span class="material-icons-round">receipt_long</span>Receipts (${n})</span><span class="rcpt-chip add" title="Add more receipts" onclick="event.stopPropagation();collAttachProof(${idx})"><span class="material-icons-round">add</span></span>`;
+  return `<span class="rcpt-chip add" title="Attach receipt photos" onclick="event.stopPropagation();collAttachProof(${idx})"><span class="material-icons-round">add_photo_alternate</span>Add receipt</span>`;
+}
+function openUpdateFileModal(loan){
+  if(_blockIfViewOnly())return;
+  const meta = DB.recordMeta[loan]||{};
+  document.getElementById('uf-loan').value = loan;
+  const now = new Date(); now.setSeconds(0,0);
+  const local = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  document.getElementById('uf-dt').value = local;
+  document.getElementById('uf-ptp-date').value = meta.ptpEnabled ? (meta.ptpDate||'') : '';
+  document.getElementById('uf-ptp-amt').value = meta.ptpEnabled ? (meta.ptpAmount||'') : '';
+  document.getElementById('uf-remark').value = '';
+  _rcFill('');
+  document.getElementById('uf-coll-amt').value = '';
+  ufReset();
+  document.querySelectorAll('#uf-modal .uf-req').forEach(e=>e.style.display='');
+  document.getElementById('uf-coll-date').value = new Date().toISOString().split('T')[0];
+  setUFStatus(meta.fileStatus||'');
+  { const er=document.getElementById('uf-status-err'); if(er) er.style.display='none'; }
+  document.getElementById('uf-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('uf-remark').focus(),100);
+}
+function closeUpdateFileModal(){ document.getElementById('uf-modal').classList.remove('open'); }
+async function saveUpdateFile(){
+  if(_blockIfViewOnly())return;
+  const loan = document.getElementById('uf-loan').value;
+  const dt = document.getElementById('uf-dt').value;
+  const ptpDate = document.getElementById('uf-ptp-date').value;
+  const ptpAmt = document.getElementById('uf-ptp-amt').value;
+  const remark = document.getElementById('uf-remark').value.trim();
+  const status = document.getElementById('uf-status').value;
+  const collAmt = document.getElementById('uf-coll-amt').value.trim();
+  const collDate = document.getElementById('uf-coll-date').value;
+  const collMode = document.getElementById('uf-coll-mode').value;
+  if(!loan) return;
+  if(collAmt && (parseFloat(collAmt)||0)<=0){toast('Enter a valid collected amount','warning');return;}
+  if(collAmt && !collDate){toast('Please select collected date','warning');return;}
+  if(collAmt && isLoanSettled(loan)){toast('This loan is already SETTLED & closed. No further collections can be recorded.','warning');return;}
+  const _extra = collAmt ? _ufPays.slice(1).filter(p=>String(p.amt||'').trim()!=='') : [];
+  if(_extra.some(p=>(parseFloat(p.amt)||0)<=0)){toast('Enter a valid amount for each extra payment','warning');return;}
+  if(!dt){toast('Please select calling date & time','warning');return;}
+  const remarkCode=(document.getElementById('uf-remark-code')?.value||'').trim().toUpperCase();
+  const _isPayment = !!collAmt && (parseFloat(collAmt)||0)>0;
+  if(!_isPayment){
+    if(!remarkCode||remarkCode==='__NEW__'){toast('Please select a Calling Remark code','warning');return;}
+    if(!remark){toast('Please enter calling feedback','warning');return;}
+  }
+  if(!status){
+    const er=document.getElementById('uf-status-err'); if(er) er.style.display='block';
+    const bx=document.getElementById('uf-status-box'); if(bx) bx.scrollIntoView({block:'center',behavior:'smooth'});
+    toast('Please select Active or Not Active','warning');return;
+  }
+  const user = (_currentUser&&_currentUser.role)||'Agent';
+  const ts = new Date(dt).toISOString();
+  if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
+  const meta = DB.recordMeta[loan];
+  // PTP (only when date or amount entered)
+  if(ptpDate || ptpAmt){
+    meta.ptpEnabled = true;
+    meta.ptpDate = ptpDate || meta.ptpDate || '';
+    meta.ptpAmount = ptpAmt || meta.ptpAmount || '';
+    meta.ptpRemarks = remark;
+    meta.ptpStatus = meta.ptpStatus || 'Pending';
+  }
+  meta.fileStatus = status;
+  if(remarkCode && remarkCode!=='__NEW__') meta.callRemark = remarkCode;
+  meta.fileUpdatedAt = new Date().toISOString();
+  meta.fileUpdatedBy = user;
+  // Timeline entry
+  const safe = t=>String(t).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const parts = remark ? [safe(remark)] : [];
+  if(ptpDate||ptpAmt) parts.push('PTP: '+(ptpAmt?'₹'+ptpAmt:'')+(ptpDate?' on '+ptpDate:''));
+  const _payList = collAmt ? [{amt:collAmt, proofs:(_ufPays[0]&&_ufPays[0].proofs)||[]}].concat(_extra.map(p=>({amt:p.amt, proofs:p.proofs||[]}))) : [];
+  const _payTotal = _payList.reduce((t,p)=>t+(parseFloat(p.amt)||0),0);
+  const _rcptTotal = _payList.reduce((t,p)=>t+p.proofs.length,0);
+  if(collAmt) parts.push('Collected: '+(_payList.length>1 ? _payList.map(p=>'₹'+p.amt).join(' + ')+' = ₹'+_payTotal : '₹'+collAmt)+(collDate?' on '+collDate:'')+(_rcptTotal?' ('+_rcptTotal+' receipt'+(_rcptTotal>1?'s':'')+')':''));
+  parts.push('Status: '+status);
+  if(!DB.actions[loan]) DB.actions[loan]=[];
+  DB.actions[loan].push({type:'File Update', ts, remark:parts.join(' | '), user, status, ptpDate, ptpAmt, remarkCode});
+  // Collection entry -> same DB.collections used by Collection Tracker
+  let collRemaining=null;
+  const _proofJobs=[];
+  if(collAmt){
+    const r = DB.records.find(x=>getLoan(x)===loan);
+    const pos = r ? (parseFloat(getPOS(r))||0) : 0;
+    _payList.forEach((pp,pi)=>{
+      const thisAmt = parseFloat(pp.amt)||0;
+      const alreadyPaid = getLoanPaidTotal(loan);
+      const remaining = Math.max(0, pos - alreadyPaid - thisAmt);
+      const excess = pos ? Math.max(0, (alreadyPaid + thisAmt) - pos) : 0;
+      const cid = 'col_'+Date.now()+'_'+pi+'_'+Math.random().toString(36).slice(2,6);
+      const entry = {id:cid, loan, amount:String(pp.amt), name: r?getCust(r):'', mode:collMode,
+        collectedBy:user, receipt:'', date:collDate, remarks:remark,
+        remainingAfter:remaining, excessAfter:excess, isNewCustomer:false, ts:new Date().toISOString(),
+        proofCount:pp.proofs.length};
+      DB.collections.push(entry);
+      if(pp.proofs.length) _proofJobs.push([cid, pp.proofs]);
+      try{ syncEntryToExcel('collections', [entry.date, entry.loan, entry.name, entry.amount, entry.mode, entry.collectedBy, entry.receipt, entry.remarks, '']); }catch(e){}
+      collRemaining = remaining;
+    });
+    if(pos && collRemaining===0) meta.status='Closed';
+    else if(meta.status!=='Closed') meta.status='Pending';
+  }
+  try{ syncEntryToExcel('followups', [new Date().toISOString(), loan, 'File Update', dt, parts.join(' | ')]); }catch(e){}
+  try{ if(typeof addAuditLog==='function') addAuditLog('FILE_UPDATE', `File ${loan} updated — ${status}`, user, {loan,status,ptpDate,ptpAmt}); }catch(e){}
+  await saveToIDB();
+  for(const [cid,list] of _proofJobs){ await _fpSaveProofs('coll', cid, list); }
+  closeUpdateFileModal();
+  openDetail(loan);
+  renderRecordTable();
+  try{renderDashboard();}catch(e){}
+  if(collAmt){
+    try{ renderCollectionStats(); renderCollectionTable(); renderFundingPool(); }catch(e){}
+    toast('Case updated · ₹'+_payTotal.toLocaleString('en-IN')+' collected'+(_payList.length>1?' in '+_payList.length+' payments':'')+(_rcptTotal?' · '+_rcptTotal+' receipt'+(_rcptTotal>1?'s':'')+' saved':''),'success');
+  } else toast('Case updated','success');
+}
 async function deleteActionEntry(loan, sortedIdx){
   if(_blockIfViewOnly())return;
   if(!DB.actions[loan]) return;
   // sortedIdx is index in descending-sorted array, convert back
   const sorted = [...DB.actions[loan]].sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   const entry = sorted[sortedIdx];
-  const idx = DB.actions[loan].findIndex(x=>x.ts===entry.ts&&x.type===entry.type);
+  const idx = DB.actions[loan].indexOf(entry);
   if(idx>=0) DB.actions[loan].splice(idx,1);
   await saveToIDB();
   openDetail(loan);
@@ -7770,6 +8303,7 @@ async function deleteActionEntry(loan, sortedIdx){
 async function deletePayment(idx, loan){
   if(_blockIfViewOnly())return;
   if(!confirm('Delete this payment entry? This cannot be undone.')) return;
+  { const _dc=DB.collections[idx]; try{ if(_dc&&_dc.id){ delete _fpProofCache[_dc.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+_dc.id)).remove(); } }catch(e){} }
   DB.collections.splice(idx, 1);
   await saveToIDB();
   renderCollectionStats();
@@ -7785,6 +8319,7 @@ async function deleteRecentCollection(idx){
   const c = DB.collections[idx];
   if(!c){ toast('Entry not found','warning'); return; }
   if(!confirm(`Delete this collection entry?\n${c.name||c.loan} · ₹${parseFloat(c.amount||0).toLocaleString()} · ${c.date}\nThis cannot be undone.`)) return;
+  try{ if(c.id){ delete _fpProofCache[c.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+c.id)).remove(); } }catch(e){}
   DB.collections.splice(idx, 1);
   // Recalculate remainingAfter for the rest of this loan's collections
   const loanColls = DB.collections.filter(x=>x.loan===c.loan);
@@ -10801,7 +11336,7 @@ function renderCollectionTable(){
     <td style="color:var(--green);font-weight:600">₹${parseFloat(c.amount).toLocaleString()}</td>
     <td>${c.mode}</td>
     <td>${c.collectedBy||'—'}</td>
-    <td style="font-family:'JetBrains Mono',monospace;font-size:11px">${c.receipt||'—'}</td>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:11px">${c.receipt||''}${collProofChip(c, globalIdx)}</td>
     <td>${c.date}</td>
     <td>${remDisplay}</td>
     <td onclick="event.stopPropagation()"><span class="material-icons-round mi" style="cursor:pointer;font-size:16px;color:var(--text3)" title="Delete this collection entry" onclick="deleteRecentCollection(${globalIdx})">delete</span></td>
@@ -11046,7 +11581,9 @@ document.getElementById('action-modal').addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeActionModal(); closeCommandPalette(); }
-  if(e.key==='/'&&e.target!==document.getElementById('global-search')&&!document.getElementById('cmdk-overlay').classList.contains('open')){
+  if(e.key==='Escape'){ try{closeUpdateFileModal();}catch(_){} }
+  const _t=e.target, _typing=_t&&(_t.tagName==='INPUT'||_t.tagName==='TEXTAREA'||_t.tagName==='SELECT'||_t.isContentEditable);
+  if(e.key==='/'&&!_typing&&e.target!==document.getElementById('global-search')&&!document.getElementById('cmdk-overlay').classList.contains('open')){
     e.preventDefault();document.getElementById('global-search').focus();
   }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
@@ -11232,6 +11769,262 @@ function exportData(format){
   }
   toast(`Exported ${filteredRecords.length} records`,'success');
 }
+// ===== FEEDBACK EXCEL (MANBA format — one sheet per bounce count: BKT 2, BKT 3 …) =====
+const _FB_COLS_2 = ['Sr No','LanNo','CustmerName','EMIAmount','Bounce','Total Bounce','EmiDate','Mobile','Calling Remark','Calling Feedback','Amt Recievd','Paid Date','PTP DATE','Status','Vehicle_No','MODEL','INSTALLMENT','MonthYear','Ref1_Name','Ref1_Cell','Ref2_Name','Ref2_Cell','ChasisNo','EngineNo','LocalityName','Cell','CurrentAddress','CustomerPermanentAddress','CustomerOfficeAddress','BounceReason','DEPTYPE','LTV','VehicleName_Model'];
+const _FB_COLS_3 = ['Sr No','LanNo','CustmerName','Mobile','EMIAmount','Bounce','Total Bounce','EmiDate','Amt Recievd','Paid Date','Status','Calling Feedback','Calling Remark','Vehicle_No','MODEL','INSTALLMENT','MonthYear','Ref1_Name','Ref1_Cell','Ref2_Name','Ref2_Cell','ChasisNo','EngineNo','LocalityName','Cell','CurrentAddress','CustomerPermanentAddress','CustomerOfficeAddress','BounceReason','DEPTYPE','LTV','VehicleName_Model'];
+const _FB_LEFT = new Set(['CurrentAddress','CustomerPermanentAddress','CustomerOfficeAddress','BounceReason']);
+const _FB_WIDTH = {'Sr No':6,LanNo:12,CustmerName:39,EMIAmount:11.5,Bounce:8,'Total Bounce':13,EmiDate:9,Mobile:12,'Calling Remark':17,'Calling Feedback':60,'Amt Recievd':12.5,'Paid Date':12,'PTP DATE':12,Status:11.5,Vehicle_No:14.5,MODEL:13.5,INSTALLMENT:13,MonthYear:29,Ref1_Name:22.5,Ref1_Cell:11.5,Ref2_Name:25.5,Ref2_Cell:11.5,ChasisNo:21.5,EngineNo:16.5,LocalityName:15.5,Cell:11.5,CurrentAddress:80,CustomerPermanentAddress:80,CustomerOfficeAddress:80,BounceReason:60,DEPTYPE:14.5,LTV:6,VehicleName_Model:63};
+function _fbNorm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function _fbRaw(r,names){
+  const keys=Object.keys(r);
+  for(const n of names){ const k=keys.find(k=>_fbNorm(k)===_fbNorm(n)); if(k && r[k]!==undefined && r[k]!==null && String(r[k]).trim()!=='') return r[k]; }
+  return '';
+}
+function _fbNum(v){ const s=String(v==null?'':v).replace(/,/g,'').trim(); return (s!=='' && /^-?\d+(\.\d+)?$/.test(s)) ? Number(s) : (v==null?'':v); }
+function _fbStamp(ts){
+  const d=new Date(ts); if(isNaN(d)) return '';
+  let h=d.getHours(); const ap=h>=12?'PM':'AM'; h=h%12||12;
+  return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()+' '+h+':'+String(d.getMinutes()).padStart(2,'0')+' '+ap;
+}
+function _fbDate(v){
+  if(!v) return '';
+  const d=new Date(String(v).length<=10 ? v+'T00:00:00' : v); if(isNaN(d)) return String(v);
+  return d.getDate()+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+'-'+d.getFullYear();
+}
+function _fbCode(text){
+  const t=String(text||'').toUpperCase();
+  const first=(t.trim().split(/[\s:\-*]+/)[0]||'');
+  if(['RNR','NC','SWO','REPO','RWONG','CB','BUSY','PTP'].includes(first)) return first;
+  if(/REPO|REPOSSESS|SEIZ/.test(t)) return 'REPO';
+  if(/RWONG|WRONG/.test(t)) return 'RWONG';
+  if(/SWT?CH|SWITCH/.test(t)) return 'SWO';
+  if(/NOT CONN|NOT REACH|NOT AVAIL|UNREACH/.test(t)) return 'NC';
+  if(/RINGING|NO ANSWER|NOT PICK|NOT RECEIV/.test(t)) return 'RNR';
+  if(/BUSY/.test(t)) return 'BUSY';
+  if(/CALL ?BACK|CALL LATER/.test(t)) return 'CB';
+  if(/PTP|PROMISE/.test(t)) return 'PTP';
+  return '';
+}
+function _fbFeedback(loan){
+  const items=[];
+  (DB.notes[loan]||[]).forEach(n=>{ if(n&&n.text) items.push({ts:n.ts,text:String(n.text).trim()}); });
+  (DB.actions[loan]||[]).forEach(a=>{
+    const rm=String(a.remark||'').trim();
+    if(rm && rm!=='Quick-dial') items.push({ts:a.ts,text:a.type+' - '+rm});
+  });
+  items.sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  return items;
+}
+async function exportFeedbackExcel(){
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded — check internet connection','error'); return; }
+  await _fpLoadStyledXLSX();
+  const recs=getActiveRecords().slice();
+  if(!recs.length){ toast('No cases to export','warning'); return; }
+  const groups={};
+  recs.forEach(r=>{ const n=getBounceCount(r)||0; (groups[n]=groups[n]||[]).push(r); });
+  const loanCmp=(a,b)=>String(getLoan(a)).localeCompare(String(getLoan(b)),undefined,{numeric:true});
+  const border={top:{style:'thin',color:{rgb:'000000'}},bottom:{style:'thin',color:{rgb:'000000'}},left:{style:'thin',color:{rgb:'000000'}},right:{style:'thin',color:{rgb:'000000'}}};
+  const wb=XLSX.utils.book_new();
+  Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(n=>{
+    const list=groups[n].sort(loanCmp);
+    const cols = n===3 ? _FB_COLS_3 : _FB_COLS_2;
+    const L=h=>XLSX.utils.encode_col(cols.indexOf(h));
+    const aoa=[cols.slice()];
+    list.forEach((r,i)=>{
+      const loan=getLoan(r), meta=DB.recordMeta[loan]||{};
+      const fbs=_fbFeedback(loan);
+      let feedback=fbs.map(x=>{ let t=_fbStamp(x.ts)+' '+x.text; return /\*\*\s*$/.test(t)?t:t+'**'; }).join(' ');
+      const colls=getActiveCollections().filter(c=>c.loan===loan);
+      const paid=colls.reduce((s,c)=>s+(parseFloat(c.amount)||0),0);
+      const lastPaid=colls.map(c=>c.date||c.ts).filter(Boolean).sort().pop();
+      const ptpOn=!!meta.ptpEnabled;
+      if(ptpOn && !cols.includes('PTP DATE')){ feedback=(feedback?feedback+' ':'')+'PTP '+_fbDate(meta.ptpDate)+(meta.ptpAmount?' Rs.'+meta.ptpAmount:'')+'**'; }
+      let remark=meta.callRemark||(ptpOn?'PTP':_fbCode(fbs.length?fbs[fbs.length-1].text:''));
+      const seized=(DB.actions[loan]||[]).some(a=>a.type==='Vehicle Seized');
+      let status = ptpOn?'PTP' : (seized||remark==='REPO')?'REPO' : meta.contactability==='Contactable'?'YES' : meta.contactability==='Non-Contactable'?'NO' : meta.fileStatus==='Active'?'YES' : meta.fileStatus==='Not Active'?'NO' : '';
+      const mfr=getMfr(r), prod=getProduct(r);
+      const v={
+        'Sr No':i+1, LanNo:loan, CustmerName:getCust(r), EMIAmount:_fbNum(getEMI(r)), Bounce:getBounceCount(r)||'',
+        EmiDate:_fbNum(_fbRaw(r,['EmiDate'])), Mobile:_fbNum(getMobile(r)),
+        'Calling Remark':remark, 'Calling Feedback':feedback, 'Amt Recievd':paid>0?paid:'', 'Paid Date':paid>0?_fbDate(lastPaid):'',
+        'PTP DATE':ptpOn?_fbDate(meta.ptpDate):'', Status:status, Vehicle_No:getVehicle(r),
+        MODEL:_fbRaw(r,['MODEL'])||prod, INSTALLMENT:_fbRaw(r,['INSTALLMENT']), MonthYear:getBounceMonths(r),
+        Ref1_Name:_fbRaw(r,['Ref1_Name']), Ref1_Cell:_fbNum(_fbRaw(r,['Ref1_Cell'])), Ref2_Name:_fbRaw(r,['Ref2_Name']), Ref2_Cell:_fbNum(_fbRaw(r,['Ref2_Cell'])),
+        ChasisNo:_fbRaw(r,['ChasisNo','ChassisNo'])||getChassis(r), EngineNo:_fbRaw(r,['EngineNo'])||getEngine(r),
+        LocalityName:_fbRaw(r,['LocalityName'])||getArea(r), Cell:_fbNum(_fbRaw(r,['Cell'])),
+        CurrentAddress:_fbRaw(r,['CurrentAddress'])||getAddress(r), CustomerPermanentAddress:_fbRaw(r,['CustomerPermanentAddress']), CustomerOfficeAddress:_fbRaw(r,['CustomerOfficeAddress']),
+        BounceReason:_fbRaw(r,['BounceReason']), DEPTYPE:_fbRaw(r,['DEPTYPE']), LTV:_fbNum(_fbRaw(r,['LTV'])),
+        VehicleName_Model:_fbRaw(r,['VehicleName_Model'])||[mfr,prod].filter((x,j,a)=>x&&a.indexOf(x)===j).join(' ')
+      };
+      const row=cols.map(h=>h==='Total Bounce'?'':(v[h]===undefined||v[h]===null?'':v[h]));
+      aoa.push(row);
+    });
+    const ws=XLSX.utils.aoa_to_sheet(aoa);
+    const last=list.length+1, totalRow=last+1;
+    let sum=0;
+    list.forEach((r,i)=>{
+      const rn=i+2, emi=Number(_fbNum(getEMI(r)))||0, bc=getBounceCount(r)||0;
+      sum+=emi*bc;
+      ws[L('Total Bounce')+rn]={t:'n',v:emi*bc,f:L('EMIAmount')+rn+'*'+L('Bounce')+rn};
+    });
+    ws[L('Total Bounce')+totalRow]={t:'n',v:sum,f:'SUM('+L('Total Bounce')+'2:'+L('Total Bounce')+last+')'};
+    for(let R=0;R<=last;R++){
+      cols.forEach((h,C)=>{
+        const ref=XLSX.utils.encode_cell({r:R,c:C});
+        if(!ws[ref]) ws[ref]={t:'s',v:''};
+        ws[ref].s={
+          font:{name:'Calibri',sz:11},
+          alignment:{horizontal:_FB_LEFT.has(h)?'left':'center',vertical:'bottom'},
+          border,
+          ...(R===0?{fill:{patternType:'solid',fgColor:{rgb:'9DC3E6'}}}:{})
+        };
+      });
+    }
+    const tref=L('Total Bounce')+totalRow;
+    ws[tref].s={font:{name:'Calibri',sz:12,bold:true},fill:{patternType:'solid',fgColor:{rgb:'DEEBF7'}},alignment:{horizontal:'center'},border};
+    ws['!ref']='A1:'+XLSX.utils.encode_col(cols.length-1)+totalRow;
+    ws['!cols']=cols.map(h=>({wch:_FB_WIDTH[h]||12}));
+    ws['!views']=[{state:'frozen',ySplit:1,xSplit:0,topLeftCell:'A2',zoomScale:85}];
+    ws['!freeze']={xSplit:0,ySplit:1,topLeftCell:'A2',activePane:'bottomLeft',state:'frozen'};
+    XLSX.utils.book_append_sheet(wb,ws,n?('BKT '+n):'BKT NA');
+  });
+  const d=new Date(), pad=x=>String(x).padStart(2,'0');
+  const name='MANBA_FEEDBACK_'+pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx';
+  XLSX.writeFile(wb,name);
+  toast('Feedback Excel downloaded — '+recs.length+' cases','success');
+}
+
+
+// ===== CALLING REMARK CODES (fixed list as per bank rules + user can add more) =====
+const _RC_DEFAULT=['NC','RNR','SWO','RWONG','BUSY','CB','PTP','REPO'];
+let _rcCustom=[]; let _rcTouched=false;
+try{ _rcCustom=JSON.parse(localStorage.getItem('kd_remark_codes')||'[]')||[]; }catch(e){}
+try{ if(typeof _rtdb!=='undefined') _rtdb.ref('kd_remark_codes').once('value').then(sn=>{ const v=sn.val(); if(v){ const a=Array.isArray(v)?v:Object.values(v); a.forEach(c=>_rcAdd(c,true)); } }).catch(()=>{}); }catch(e){}
+function _rcList(){ return _RC_DEFAULT.concat(_rcCustom.filter(c=>!_RC_DEFAULT.includes(c))); }
+function _rcAdd(code,quiet){
+  code=String(code||'').replace(/\s+/g,' ').trim().toUpperCase(); if(!code) return '';
+  if(!_rcList().includes(code)){ _rcCustom.push(code); if(!quiet) _rcSave(); else try{localStorage.setItem('kd_remark_codes',JSON.stringify(_rcCustom));}catch(e){} }
+  return code;
+}
+function _rcSave(){
+  try{ localStorage.setItem('kd_remark_codes',JSON.stringify(_rcCustom)); }catch(e){}
+  try{ if(typeof _rtdb!=='undefined') _rtdb.ref('kd_remark_codes').set(_rcCustom).catch(()=>{}); }catch(e){}
+}
+function _rcFill(sel){
+  const el=document.getElementById('uf-remark-code'); if(!el) return;
+  _rcTouched=false;
+  el.innerHTML='<option value="">— Select code —</option>'+_rcList().map(c=>'<option value="'+c+'">'+c+'</option>').join('')+'<option value="__new__">＋ Add new code…</option>';
+  el.value=sel||'';
+}
+function _rcOnPick(el){
+  _rcTouched=true;
+  if(el.value!=='__new__') return;
+  const v=prompt('New Calling Remark code (e.g. NC, RNR, PAID):');
+  const code=_rcAdd(v);
+  if(code){ _rcFill(code); _rcTouched=true; toast('Code "'+code+'" added','success'); } else _rcFill('');
+}
+function _rcAutoSuggest(){
+  if(_rcTouched) return;
+  const el=document.getElementById('uf-remark-code'); if(!el) return;
+  const c=_fbCode(document.getElementById('uf-remark').value);
+  if(c && _rcList().includes(c)) el.value=c;
+}
+
+// ===== IMPORT FEEDBACK EXCEL (reverse of exportFeedbackExcel — reads MANBA sheet, fills feedback into cases) =====
+function _fbImpParseEntries(text){
+  const t=String(text==null?'':text).replace(/\u00a0/g,' ').trim();
+  if(!t) return [];
+  const re=/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(\d{1,2}):(\d{2})\s*(AM|PM)/gi;
+  const hits=[]; let m;
+  while((m=re.exec(t))) hits.push({i:m.index,end:re.lastIndex,mo:+m[1],d:+m[2],y:+m[3],h:+m[4],mi:+m[5],ap:m[6].toUpperCase()});
+  const clean=x=>String(x).replace(/^\s*(AM|PM)\s+/i,'').replace(/\*+/g,' ').replace(/\s+/g,' ').trim();
+  if(!hits.length){ const c=clean(t); return c?[{ts:new Date().toISOString(),text:c}]:[]; }
+  const out=[];
+  hits.forEach((h,k)=>{
+    const body=clean(t.slice(h.end,k+1<hits.length?hits[k+1].i:t.length));
+    let hh=h.h%12; if(h.ap==='PM') hh+=12;
+    const dt=new Date(h.y,h.mo-1,h.d,hh,h.mi,0);
+    if(body && !isNaN(dt)) out.push({ts:dt.toISOString(),text:body});
+  });
+  return out;
+}
+function _fbImpDate(v){
+  if(v==null||v==='') return '';
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  const s=String(v).trim(); if(!s) return '';
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  const d=new Date(s); return isNaN(d)?'':_fbImpDate(d);
+}
+async function importFeedbackExcel(file){
+  if(!file) return;
+  if(_blockIfViewOnly()) return;
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded — check internet connection','error'); return; }
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+    const byLoan={};
+    (DB.records||[]).forEach(r=>{ const l=String(getLoan(r)||'').trim().toUpperCase(); if(l) byLoan[l]=getLoan(r); });
+    let sheetsRead=0, rowsWithFb=0, applied=0, added=0, skippedDup=0, ptpSet=0, statusSet=0;
+    const unmatched=[]; const plan=[];
+    wb.SheetNames.forEach(sn=>{
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+      const hi=rows.findIndex(r=>r.some(c=>_fbNorm(c)==='lanno') && r.some(c=>_fbNorm(c)==='callingfeedback'));
+      if(hi<0) return;
+      sheetsRead++;
+      const H=rows[hi].map(_fbNorm), col=n=>H.indexOf(_fbNorm(n));
+      const cL=col('LanNo'), cF=col('Calling Feedback'), cS=col('Status'), cP=col('PTP DATE'), cR=col('Calling Remark');
+      for(let i=hi+1;i<rows.length;i++){
+        const row=rows[i], lanRaw=String(row[cL]||'').trim();
+        if(!lanRaw) continue;
+        const fbText=String(row[cF]==null?'':row[cF]).trim();
+        if(!fbText) continue;
+        rowsWithFb++;
+        const loan=byLoan[lanRaw.toUpperCase()];
+        if(!loan){ unmatched.push(lanRaw); continue; }
+        plan.push({loan, entries:_fbImpParseEntries(fbText), status:String(row[cS]||'').trim().toUpperCase(), ptp:cP>=0?_fbImpDate(row[cP]):'', remarkCode:cR>=0?String(row[cR]||'').replace(/\s+/g,' ').trim().toUpperCase():''});
+      }
+    });
+    if(!sheetsRead){ toast('No sheet with "LanNo" and "Calling Feedback" columns found','error'); return; }
+    if(!plan.length){ toast(rowsWithFb? 'No feedback matched any loan in this portfolio ('+unmatched.length+' unmatched)' : 'No feedback found in this file','warning'); return; }
+    const msg='Import calling feedback from "'+file.name+'"?\n\n'
+      +'• '+plan.length+' cases with feedback will be updated\n'
+      +(unmatched.length?'• '+unmatched.length+' loan(s) in the file are NOT in this portfolio and will be skipped\n':'')
+      +'\nAlready-imported feedback is skipped, so it is safe to run again.';
+    if(!confirm(msg)) return;
+    plan.forEach(p=>{
+      const loan=p.loan;
+      if(!DB.notes[loan]) DB.notes[loan]=[];
+      if(!DB.actions[loan]) DB.actions[loan]=[];
+      if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
+      const meta=DB.recordMeta[loan]; let touched=false;
+      p.entries.forEach(e=>{
+        const dup=DB.notes[loan].some(n=>n&&String(n.text||'').trim()===e.text && Math.abs(new Date(n.ts)-new Date(e.ts))<60000);
+        if(dup){ skippedDup++; return; }
+        DB.notes[loan].push({text:e.text,ts:e.ts,user:'Agent',imported:true});
+        const hasCall=DB.actions[loan].some(a=>a.type==='Call Done' && Math.abs(new Date(a.ts)-new Date(e.ts))<60000);
+        if(!hasCall) DB.actions[loan].push({type:'Call Done',ts:e.ts,remark:'',user:'Agent',imported:true,remarkCode:p.remarkCode||''});
+        added++; touched=true;
+      });
+      if(p.remarkCode){ if(meta.callRemark!==p.remarkCode){ meta.callRemark=p.remarkCode; touched=true; } _rcAdd(p.remarkCode,true); }
+      if(p.status==='YES' && meta.contactability!=='Contactable'){ meta.contactability='Contactable'; statusSet++; touched=true; }
+      else if(p.status==='NO' && meta.contactability!=='Non-Contactable'){ meta.contactability='Non-Contactable'; statusSet++; touched=true; }
+      if((p.status==='PTP'||p.remarkCode.toUpperCase()==='PTP') && p.ptp && !(meta.ptpEnabled && meta.ptpDate===p.ptp)){
+        meta.ptpEnabled=true; meta.ptpDate=p.ptp; meta.ptpStatus=meta.ptpStatus||'Pending';
+        const last=p.entries[p.entries.length-1]; if(last) meta.ptpRemarks=last.text;
+        ptpSet++; touched=true;
+      }
+      if(touched) applied++;
+    });
+    await saveToIDB(); _rcSave();
+    try{ renderRecordTable(); }catch(e){}
+    try{ renderDashboard(); }catch(e){}
+    try{ if(typeof updateBadges==='function') updateBadges(); }catch(e){}
+    toast('Feedback imported — '+added+' notes added to '+applied+' cases'+(ptpSet?' · '+ptpSet+' PTP set':'')+(statusSet?' · '+statusSet+' contactability set':'')+(skippedDup?' · '+skippedDup+' duplicates skipped':'')+(unmatched.length?' · '+unmatched.length+' loans not found':''),'success');
+    if(unmatched.length) console.warn('Feedback import — loans not found in portfolio:',unmatched);
+  }catch(err){
+    console.error(err); toast('Could not read this Excel: '+(err&&err.message||err),'error');
+  }
+}
+
 function downloadBlob(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
 }
@@ -19685,6 +20478,52 @@ function rvOpenModal(id){
   rvRenderPicked(); rvCalc(); rvTypeStyle();
   document.getElementById('rv-modal').style.display='flex';
   setTimeout(function(){document.getElementById('rv-vehicle').focus();},50);
+}
+
+// ===================== ADD EXTRA CASE (manual, after allocation) =====================
+const AC_FIELDS=[['ac-loan','_loan_fixed'],['ac-cust','_cust_fixed'],['ac-mob','_mob_fixed'],['ac-veh','_veh_fixed'],['ac-mfr','_mfr_fixed'],['ac-product','_product_fixed'],['ac-emi','_emi_fixed'],['ac-bkt','_bkt_fixed'],['ac-bmonths','_bmonths_fixed'],['ac-dpd','_dpd_fixed'],['ac-pos','_pos_fixed'],['ac-tos','_tos_fixed'],['ac-area','_area_fixed'],['ac-zone','_zone_fixed'],['ac-engine','_engine_fixed'],['ac-chassis','_chassis_fixed'],['ac-address','_address_fixed']];
+function openAddCaseModal(){
+  if(_blockIfViewOnly()) return;
+  AC_FIELDS.forEach(([id])=>{const el=document.getElementById(id); if(el) el.value='';});
+  document.getElementById('ac-modal').classList.add('open');
+  setTimeout(()=>{const el=document.getElementById('ac-loan'); if(el) el.focus();},50);
+}
+function closeAddCaseModal(){ document.getElementById('ac-modal').classList.remove('open'); }
+async function saveAddCase(){
+  if(_blockIfViewOnly()) return;
+  const val=id=>String((document.getElementById(id)||{}).value||'').trim();
+  const loan=val('ac-loan').toUpperCase(), cust=val('ac-cust');
+  if(!loan){ toast('Loan number is required','warning'); return; }
+  if(!cust){ toast('Customer name is required','warning'); return; }
+  const key=_normLoan(loan);
+  if(DB.records.some(x=>_normLoan(getLoan(x))===key)){ toast('Loan '+loan+' already exists in the records','error'); return; }
+  const btn=document.getElementById('ac-save-btn'); if(btn) btn.disabled=true;
+  try{
+    // Attach to the latest allocation so the case counts as part of it (and is not flagged as a "missing case")
+    let alloc=getActiveAllocations().slice().reverse().find(a=>a.status!=='deleted')||DB.allocations[DB.allocations.length-1];
+    if(!alloc){
+      alloc={name:'MANUAL ADDITIONS',file:'manual',date:new Date().toISOString(),added:0,updated:0,skipped:0,total:0,fields:[],
+        batchId:'BATCH-'+Date.now().toString(36).toUpperCase(),financeKey:(window.ACTIVE_DB||'kd_rms').replace('kd_rms_','').toUpperCase()||'UNKNOWN',
+        monthKey:new Date().toISOString().slice(0,7),status:'active',importedBy:(_currentUser&&_currentUser.role)||'unknown',records:[],allLoans:[]};
+      DB.allocations.push(alloc);
+    }
+    const r={_alloc:alloc.name,_imported:new Date().toISOString(),_id:Date.now(),_manual:true};
+    AC_FIELDS.forEach(([id,k])=>{ let v=val(id); if(!v) return; if(id==='ac-veh'||id==='ac-engine'||id==='ac-chassis') v=v.toUpperCase(); r[k]=v; });
+    r._loan_fixed=loan;
+    DB.records.push(r);
+    alloc.added=(alloc.added||0)+1; alloc.total=(alloc.total||0)+1;
+    (alloc.records=alloc.records||[]).push(loan);
+    (alloc.allLoans=alloc.allLoans||[]).push(key);
+    addAuditLog('ADD_CASE','Manually added case '+loan+' ('+cust+') to allocation '+alloc.name,(_currentUser&&_currentUser.role)||'staff',{loan,alloc:alloc.name});
+    await _fbSaveRecords();
+    await _fbSaveMeta();
+    closeAddCaseModal();
+    toast('Case '+loan+' added — total cases: '+DB.records.length,'success');
+    refreshAll();
+  }catch(err){
+    console.error('Add case error',err);
+    toast('Could not add case — '+err.message,'error');
+  }finally{ if(btn) btn.disabled=false; }
 }
 function rvCloseModal(){ if(typeof rvSugHide==='function') rvSugHide(); document.getElementById('rv-modal').style.display='none'; }
 
