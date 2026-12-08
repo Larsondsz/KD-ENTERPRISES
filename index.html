@@ -3697,7 +3697,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="sub" id="fpanel-pending-sub">Click to view names</div>
       <span class="material-icons-round icon" style="color:var(--gold)">hourglass_empty</span>
     </div>
-    <div class="stat-card" style="margin:0;border-color:rgba(231,76,60,0.35)">
+    <div class="stat-card" style="cursor:pointer;margin:0;border-color:rgba(231,76,60,0.35)" onclick="openFundingPendingModal()" title="Click to view and download the full pending list">
       <div class="label" style="color:var(--red)" id="fpanel-balance-label">Balance Due</div>
       <div class="value" id="fpanel-balance" style="font-size:22px;color:var(--red)">₹0</div>
       <div class="sub" id="fpanel-balance-sub">Funded minus received so far</div>
@@ -3955,6 +3955,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span class="material-icons-round mi" style="cursor:pointer;color:var(--text3)" onclick="closeFundingPaidModal()">close</span>
     </h3>
     <div id="fpanel-paid-modal-sub" style="font-size:12px;color:var(--text3);margin-bottom:14px">Customers with at least one payment received.</div>
+    <button type="button" onclick="downloadFundingCustomersExcel('paid')" style="align-self:flex-start;margin-bottom:12px;display:flex;align-items:center;gap:6px;background:#15803d;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer"><span class="material-icons-round mi" style="font-size:17px">download</span>Download Excel (Month Wise)</button>
     <div id="fpanel-paid-list" style="overflow-y:auto;flex:1"></div>
   </div>
 </div>
@@ -3967,6 +3968,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span class="material-icons-round mi" style="cursor:pointer;color:var(--text3)" onclick="closeFundingPendingModal()">close</span>
     </h3>
     <div id="fpanel-pending-modal-sub" style="font-size:12px;color:var(--text3);margin-bottom:14px">Funded customers with no payment received yet.</div>
+    <button type="button" onclick="downloadFundingCustomersExcel('pending')" style="align-self:flex-start;margin-bottom:12px;display:flex;align-items:center;gap:6px;background:#15803d;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer"><span class="material-icons-round mi" style="font-size:17px">download</span>Download Excel (Month Wise)</button>
     <div id="fpanel-pending-list" style="overflow-y:auto;flex:1"></div>
   </div>
 </div>
@@ -8054,38 +8056,117 @@ function closeFundingPaidModal(){
 document.getElementById('fpanel-paid-modal').addEventListener('click',e=>{
   if(e.target===document.getElementById('fpanel-paid-modal')) closeFundingPaidModal();
 });
+// ---- Paid / Pending list → Excel: every funding entry, month-wise, with totals ----
+async function downloadFundingCustomersExcel(kind){
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded — check internet connection','error'); return; }
+  await _fpLoadStyledXLSX();
+  const num = v => parseFloat(v)||0;
+  const nameOf = f => f.customer || getFundingCustomerName(f.loan) || (f.loan && f.loan.startsWith('POOL-') ? 'Unattributed / Pool Entry' : '(name not recorded)');
+  const keyOf = f => f.loan || ('__nolean_'+nameOf(f));
+  const keys = new Set(_fpPaidRows.map(r=>r.loan || ('__nolean_'+r.name)));
+  const mLabel = m => m ? new Date(m+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}) : 'No Month';
+  const dmy = d => { if(!d) return ''; const p=String(d).slice(0,10).split('-'); return p.length===3 ? p[2]+'-'+p[1]+'-'+p[0] : d; };
+  const rows = _fpScopeFundings.filter(f=>kind==='pending' || keys.has(keyOf(f))).map(f=>{
+    const rcs = f.receipts||[];
+    const amt = num(f.amount), rec = rcs.reduce((s,r)=>s+num(r.amount),0);
+    return { key:keyOf(f), month:_fundMonth(f)||'', date:f.date||'', name:nameOf(f), loan:f.loan||'', amt, rec,
+      bal:Math.max(0,amt-rec), recDate:rcs.map(r=>dmy(r.date)).filter(Boolean).join(', '),
+      status: rec<=0 ? 'NOT RECEIVED' : (rec<amt ? 'PART PAID' : 'RECEIVED') };
+  });
+  if(kind==='pending') rows.splice(0, rows.length, ...rows.filter(r=>r.bal>0));
+  if(!rows.length){ toast('No entries to download','error'); return; }
+
+  const head = ['S.No','Month','Customer Name','Loan Number','Funding Date','Funded Amt (₹)','Received Amt (₹)','Balance Due (₹)','Status','Received Date'];
+  const widths = [7,17,34,20,14,16,17,16,16,24];
+  const title = (kind==='paid'?'Customers Paid':'Pending Entries')+' — '+(kind==='paid'?_fpPaidScopeLabel:_fpPendingScopeLabel);
+  const thin = {style:'thin',color:{rgb:'000000'}}, border = {top:thin,bottom:thin,left:thin,right:thin};
+
+  // One sheet: rows split into groups, a subtotal under each group, grand total at the end
+  const makeSheet = (groups) => {
+    const aoa = [[title], head], styles = ['title','head'], totals = [], merges = [{s:{r:0,c:0},e:{r:0,c:9}}];
+    let sn = 0;
+    groups.forEach(g=>{
+      merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:9}});
+      aoa.push([g.title]); styles.push('group');
+      const first = aoa.length;
+      g.rows.forEach(r=>{ aoa.push([++sn,mLabel(r.month),r.name,r.loan,dmy(r.date),r.amt,r.rec,r.bal,r.status,r.recDate]); styles.push('row'); });
+      totals.push({r:aoa.length, from:first, to:aoa.length-1, rows:g.rows});
+      aoa.push(['','',g.totalLabel+' ('+g.rows.length+(g.rows.length===1?' entry)':' entries)')]); styles.push('sub');
+    });
+    totals.push({r:aoa.length, from:2, to:aoa.length-1, rows:groups.flatMap(g=>g.rows)});
+    aoa.push(['','','GRAND TOTAL ('+sn+' entries)']); styles.push('grand');
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    // SUBTOTAL ignores other subtotals, so the grand total never double counts
+    totals.forEach(t=>[['amt',5],['rec',6],['bal',7]].forEach(([k,c])=>{
+      const col = XLSX.utils.encode_col(c);
+      ws[XLSX.utils.encode_cell({r:t.r,c})] = {t:'n', v:t.rows.reduce((s,r)=>s+r[k],0), f:'SUBTOTAL(9,'+col+(t.from+1)+':'+col+(t.to+1)+')'};
+    }));
+    styles.forEach((type,R)=>{
+      for(let C=0; C<10; C++){
+        const ref = XLSX.utils.encode_cell({r:R,c:C});
+        if(!ws[ref]) ws[ref] = {t:'s',v:''};
+        const fill = {title:'1F3864',head:'FFFF00',group:'DDEBF7',sub:'F2F2F2',grand:'FFD966'}[type];
+        const st = { border, font:{name:'Calibri', sz:type==='title'?15:12, bold:type!=='row', color:{rgb:type==='title'?'FFFFFF':'000000'}},
+          alignment:{vertical:'center', horizontal: (type==='title'||type==='head') ? 'center' : (C>=5&&C<=7 ? 'right' : (C===0 && type==='row' ? 'center' : 'left'))} };
+        if(fill) st.fill = {patternType:'solid', fgColor:{rgb:fill}};
+        ws[ref].s = st;
+        if(C>=5&&C<=7&&ws[ref].t==='n') ws[ref].z = ws[ref].s.numFmt = '#,##0';
+      }
+    });
+    ws['!cols'] = widths.map(w=>({wch:w}));
+    ws['!merges'] = merges;
+    if(kind==='pending' && _fpAdjust.length){
+      const g = aoa.length;                       // Excel row number of GRAND TOTAL
+      const extra = _fpAdjust.map(a=>['','','Less: '+a.label,'','','','',a.amt]);
+      XLSX.utils.sheet_add_aoa(ws, extra.concat([['','','BALANCE DUE','','','','',_fpBalance]]), {origin:-1});
+      const end = g+extra.length, last = 'H'+(end+1);
+      ws[last] = {t:'n', v:_fpBalance, f:'H'+g+'-SUM(H'+(g+1)+':H'+end+')', z:'#,##0', s:{font:{bold:true,sz:13},border,fill:{patternType:'solid',fgColor:{rgb:'FFD966'}}}};
+      ws['C'+(end+1)].s = ws[last].s;
+    }
+    return ws;
+  };
+
+  const group = (list, keyFn) => list.reduce((m,r)=>{ const k=keyFn(r); (m[k]=m[k]||[]).push(r); return m; }, {});
+  const byDate = (a,b)=> a.month.localeCompare(b.month) || a.date.localeCompare(b.date);
+  const byName = (a,b)=> a.name.localeCompare(b.name) || a.loan.localeCompare(b.loan);
+
+  const months = group(rows, r=>r.month);
+  const monthGroups = Object.keys(months).sort().map(m=>({ title:mLabel(m).toUpperCase(), totalLabel:mLabel(m)+' Total',
+    rows:months[m].sort((a,b)=>byName(a,b)||byDate(a,b)) }));
+  const custs = group(rows, r=>r.key);
+  const custGroups = Object.values(custs).sort((a,b)=>byName(a[0],b[0])).map(list=>({
+    title:list[0].name+(list[0].loan?'  ·  '+list[0].loan:''), totalLabel:'Customer Total', rows:list.sort(byDate) }));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, makeSheet(monthGroups), 'Month Wise');
+  XLSX.utils.book_append_sheet(wb, makeSheet(custGroups), 'Customer Wise');
+  XLSX.writeFile(wb, 'KD_'+(kind==='paid'?'Paid':'Pending')+'_Customers_'+new Date().toLocaleDateString('en-CA')+'.xlsx');
+  toast('Excel downloaded ('+rows.length+' entries)','success');
+}
 let _fpPendingRows = [];
+let _fpAdjust = [];   // extra / unlinked payments that reduce Balance Due
+let _fpBalance = 0;
 let _fpPendingScopeLabel = 'All Time';
 function openFundingPendingModal(){
-  const listEl = document.getElementById('fpanel-pending-list');
-  const subEl = document.getElementById('fpanel-pending-modal-sub');
-  const titleEl = document.getElementById('fpanel-pending-title');
-  titleEl.textContent = 'Pending Customers — ' + _fpPendingScopeLabel;
-  if(!_fpPendingRows.length){
-    subEl.textContent = 'No pending customers for this scope.';
-    listEl.innerHTML = '<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Everyone funded in this scope has paid something.</div>';
-  } else {
-    const totalFunded = _fpPendingRows.reduce((s,r)=>s+r.funded,0);
-    const dupCountP = _fpPendingRows.filter(r=>r.nameCount>1).length;
-    subEl.textContent = _fpPendingRows.length + ' customer' + (_fpPendingRows.length===1?'':'s') + ' pending · ' + fmt(totalFunded) + ' funded, awaiting payment'
-      + (dupCountP ? ' · ' + dupCountP + ' entries with duplicate names' : '');
-    listEl.innerHTML = `
-      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;padding:6px 4px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border)">
-        <div>Customer / Loan</div><div>Funded</div><div>Last Funded</div>
-      </div>
-      ${_fpPendingRows.map(r=>`
-      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;padding:10px 4px;border-bottom:1px solid var(--border);align-items:center;cursor:pointer" onclick="closeFundingPendingModal();${r.loan?`document.getElementById('fpanel-search-loan').value='${(r.loan||'').replace(/'/g,"\\'")}';renderFundingPanel();`:''}">
-        <div>
-          <div style="font-size:13px;font-weight:700;color:var(--text)">${(r.name||'').replace(/</g,'&lt;')}</div>
-          ${r.loan?'<div style="font-size:11px;color:var(--text3)">'+r.loan+'</div>':''}
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:13px;font-weight:700;color:var(--gold)">${fmt(r.funded)}</span>
-          ${r.nameCount>1?'<span class="dup-badge" data-dupname="'+encodeURIComponent(r.name||'')+'" style="font-size:10px;font-weight:700;color:#e67e22;background:rgba(230,126,34,0.12);border:1px solid rgba(230,126,34,0.35);border-radius:4px;padding:1px 6px;cursor:pointer" title="Click to see the '+r.nameCount+' entries and their months" onclick="event.stopPropagation();openFundingDupModal(decodeURIComponent(this.dataset.dupname))">×'+r.nameCount+'</span>':''}
-        </div>
-        <div style="font-size:12px;color:var(--text3)">${r.lastDate||'—'}</div>
-      </div>`).join('')}
-    `;
+  const total = a => fmt(a.reduce((s,r)=>s+r.bal,0));
+  const esc = v => String(v).replace(/</g,'&lt;');
+  const months = {};
+  _fpPendingRows.forEach(r=>(months[r.month]=months[r.month]||[]).push(r));
+  document.getElementById('fpanel-pending-title').textContent = 'Pending — ' + _fpPendingScopeLabel;
+  document.getElementById('fpanel-pending-modal-sub').textContent = _fpPendingRows.length + ' pending entries · ' + fmt(_fpBalance) + ' Balance Due';
+  const line = 'display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;padding:8px 4px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text)';
+  document.getElementById('fpanel-pending-list').innerHTML = Object.keys(months).sort().map(m=>{
+    const list = months[m].sort((a,b)=>a.name.localeCompare(b.name));
+    const label = m ? new Date(m+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}) : 'No Month';
+    return `<div style="margin-top:12px;padding:8px;background:#ddebf7;color:#000;font-weight:700;display:flex;justify-content:space-between"><span>${label} (${list.length})</span><span>${total(list)}</span></div>
+      <div style="${line};font-weight:700"><div>Customer / Loan</div><div>Funded</div><div>Received</div><div>Baaki</div></div>`
+      + list.map(r=>`<div style="${line}"><div><b>${esc(r.name)}</b><br><small>${esc(r.loan)}</small></div><div>${fmt(r.funded)}</div><div>${fmt(r.rec)}</div><div style="font-weight:700;color:var(--gold)">${fmt(r.bal)}</div></div>`).join('');
+  }).join('') || '<div style="padding:20px;text-align:center">Kuch pending nahi hai.</div>';
+  if(_fpAdjust.length){
+    const row = (l,v,bold)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 8px;font-size:12.5px;color:var(--text);font-weight:${bold?700:400}"><span>${esc(l)}</span><span>${v}</span></div>`;
+    document.getElementById('fpanel-pending-list').innerHTML += '<div style="margin-top:14px;border-top:2px solid var(--border)">'
+      + row('Pending entries total', total(_fpPendingRows), true) + _fpAdjust.map(a=>row('Less: '+a.label, '− '+fmt(a.amt))).join('')
+      + row('Balance Due', fmt(_fpBalance), true) + '</div>';
   }
   document.getElementById('fpanel-pending-modal').style.display = 'flex';
 }
@@ -8561,7 +8642,7 @@ function renderFundingPanel(){
   document.getElementById('fpanel-received-sub').textContent = hasAnyFilter ? 'Payments received against entries matching current filters' : 'Payments received against all funded entries';
   document.getElementById('fpanel-balance-label').textContent = hasAnyFilter ? ('Balance Due (' + scopeLabel + ')') : 'Balance Due (All Time)';
   document.getElementById('fpanel-balance').textContent = fmt(scopeBalance);
-  document.getElementById('fpanel-balance-sub').textContent = hasAnyFilter ? 'Funded per current filters minus payments received against it' : 'Total funded so far minus all payments received';
+  document.getElementById('fpanel-balance-sub').textContent = 'Click to view full list and download Excel';
 
 
   const allLoans = [...new Set(scopeFundings.map(f=>f.loan))];
@@ -8598,28 +8679,20 @@ function renderFundingPanel(){
   document.getElementById('fpanel-paid-count').textContent = _fpPaidRows.length;
   document.getElementById('fpanel-paid-sub').textContent = 'Click to view names (' + scopeLabel + ')';
 
-  // ---- Pending Customers — funded customers (grouped by loan) with zero
-  // recorded receipts in the same scope, i.e. no entry in paidByLoan above.
-  const fundedByLoan = {};
-  scopeFundings.forEach(f=>{
-    const isPool = !f.customer && f.loan && f.loan.startsWith('POOL-');
-    const name = f.customer || getFundingCustomerName(f.loan) || (isPool ? 'Unattributed / Pool Entry' : '(name not recorded)');
-    const key = f.loan || ('__nolean_'+name);
-    if(!fundedByLoan[key]) fundedByLoan[key] = { loan:f.loan, name, funded:0, lastDate:'' };
-    fundedByLoan[key].funded += (parseFloat(f.amount)||0);
-    if((f.date||'') > fundedByLoan[key].lastDate) fundedByLoan[key].lastDate = f.date||'';
-  });
-  _fpPendingRows = Object.keys(fundedByLoan).filter(k=>!paidByLoan[k]).map(k=>fundedByLoan[k]).sort((a,b)=>b.funded-a.funded);
-  const _pendingNameCounts = {};
-  _fpPendingRows.forEach(r=>{
-    const nk = (r.name||'').trim().toLowerCase();
-    _pendingNameCounts[nk] = (_pendingNameCounts[nk]||0) + 1;
-  });
-  _fpPendingRows.forEach(r=>{ r.nameCount = _pendingNameCounts[(r.name||'').trim().toLowerCase()] || 1; });
+  // ---- Pending — every funding entry that still has balance due
+  _fpPendingRows = scopeFundings.map(f=>{
+    const amt = parseFloat(f.amount)||0, rec = (f.receipts||[]).reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
+    return { loan:f.loan||'', name:f.customer || getFundingCustomerName(f.loan) || '(name not recorded)', month:_fundMonth(f)||'', funded:amt, rec, bal:Math.max(0,amt-rec) };
+  }).filter(r=>r.bal>0);
   _fpPendingScopeLabel = scopeLabel;
+  _fpBalance = scopeBalance;
+  _fpAdjust = scopeFundings.map(f=>({ label:'Extra received: '+(f.customer||getFundingCustomerName(f.loan)||'(name not recorded)')+' '+(f.loan||'')+' ('+(_fundMonth(f)||'')+')',
+    amt:(f.receipts||[]).reduce((s,r)=>s+(parseFloat(r.amount)||0),0)-(parseFloat(f.amount)||0) })).filter(a=>a.amt>0);
+  if(scopeManualDeducted>0) _fpAdjust.push({label:'Manual deduction (not linked to any customer)', amt:scopeManualDeducted});
+  const _pendCust = new Set(_fpPendingRows.map(r=>r.loan||r.name)).size;
   document.getElementById('fpanel-pending-count').textContent = _fpPendingRows.length;
-  document.getElementById('fpanel-pending-label').textContent = hasAnyFilter ? ('Pending Customers (' + scopeLabel + ')') : 'Pending Customers (All Time)';
-  document.getElementById('fpanel-pending-sub').textContent = 'Click to view names (' + scopeLabel + ')';
+  document.getElementById('fpanel-pending-label').textContent = 'Pending Entries (' + scopeLabel + ')';
+  document.getElementById('fpanel-pending-sub').textContent = _pendCust + ' customers · ' + fmt(scopeBalance) + ' baaki · click to view';
 
   // ---- Per-customer summary (shown when filtered down to a single loan) ----
   const summaryEl = document.getElementById('fpanel-customer-summary');
