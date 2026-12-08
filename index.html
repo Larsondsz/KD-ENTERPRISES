@@ -3767,6 +3767,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="top-btn" onclick="rcDownloadExcel()" title="Download what is currently shown as Excel"><span class="material-icons-round mi">download</span>Download Excel</button>
       <button class="top-btn" onclick="rcOpenImport()"><span class="material-icons-round mi">upload_file</span>Import Excel</button>
+      <button class="top-btn" onclick="rcPushOpen()" style="border-color:#b45309;color:#b45309" title="Review pending receipts, then add them to the Funding Panel"><span class="material-icons-round mi">send</span>Push to Funding</button>
       <button class="top-btn accent" onclick="rcOpenModal('')"><span class="material-icons-round mi">add</span>Add Receipt</button>
     </div>
   </div>
@@ -14673,9 +14674,15 @@ function _renderFinancePassDisplay(){
   const fps = window._financePasswords || {};
   const container = document.getElementById('finance-pass-rows');
   if(!container) return;
-  const keys = ['TATA','CWC','PIRAMAL'];
+  // built-in portfolios + every portfolio added from the hub
+  const safe = v => String(v).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const custom = _customFinances.filter(f=>f && f.key && !_FINANCE_META[f.key]);
+  const keys = ['TATA','CWC','PIRAMAL'].concat(custom.map(f=>f.key));
+  const sel = document.getElementById('set-finance-key');
+  if(sel) custom.forEach(f=>{ if(!Array.from(sel.options).some(o=>o.value===f.key)) sel.add(new Option(f.name+' ('+f.key+')', f.key)); });
   container.innerHTML = keys.map(key=>{
-    const meta = _FINANCE_META[key];
+    const cf = custom.find(f=>f.key===key);
+    const meta = _FINANCE_META[key] || {label:safe(cf.name), short:safe((cf.short||key.slice(0,3)).toUpperCase()), gradient:'linear-gradient(135deg,#1e8449,#2ecc71)', color:'#2ecc71'};
     const plain = fps[key]?.plainPassword || '(not set)';
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:8px">
@@ -18266,7 +18273,9 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
   function withT(p,ms){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},ms);})]);}
   var tt;function tst(m){var t=$('kdc-toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(function(){t.style.display='none';},3200);}
   function role(){try{return _currentUser&&_currentUser.role;}catch(e){return '';}}
-  window.__kdIsStaff=function(){return role()==='staff';};
+  function normalStaff(){try{return localStorage.getItem('kd_staff_normal')==='1';}catch(e){return !!window._kdNormalStaff;}}
+  function setNormalStaff(on){window._kdNormalStaff=on;try{if(on)localStorage.setItem('kd_staff_normal','1');else localStorage.removeItem('kd_staff_normal');}catch(e){}}
+  window.__kdIsStaff=function(){return role()==='staff'&&!normalStaff();}; // true = CWC field screen
 
   /* ---------- IndexedDB (offline store) ---------- */
   var _db;
@@ -18486,7 +18495,7 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
   /* ---------- login hooks ---------- */
   var _ss=window._startSession;
   window._startSession=function(){
-    if(role()==='staff'){startStaff();return;}
+    if(role()==='staff'&&!normalStaff()){startStaff();return;}
     var r=_ss.apply(this,arguments);
     try{if(role()==='admin'||role()==='director'){var n=$('staffsubs-nav-item');if(n)n.style.display='';adminPoll();}}catch(e){}
     return r;
@@ -18495,6 +18504,13 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
   window.doLogin=async function(){
     var rl='';try{rl=_selectedRole;}catch(e){}
     var pass=($('auth-password')||{}).value||'';
+    /* KD1234 = normal staff panel: portfolio selection, each portfolio asks its own password */
+    if(rl==='staff'&&pass==='KD1234'){
+      setNormalStaff(true);_currentUser={role:'staff'};
+      $('auth-password').value='';$('auth-error').style.display='none';
+      _startSession();return;
+    }
+    if(rl==='staff')setNormalStaff(false);
     if(rl==='staff'&&pass&&!online()){
       var cached=null;try{cached=localStorage.getItem('kd_staff_hash');}catch(e){}
       var er=$('auth-error');
@@ -18508,7 +18524,7 @@ body.kd-staff #m-bottom-nav,body.kd-staff #m-scrim,body.kd-staff #sidebar-toggle
     return out;
   };
   var _lo=window.doLogout;
-  window.doLogout=function(){ov.classList.remove('open');document.body.classList.remove('kd-staff');return _lo.apply(this,arguments);};
+  window.doLogout=function(){setNormalStaff(false);ov.classList.remove('open');document.body.classList.remove('kd-staff');return _lo.apply(this,arguments);};
 
   /* ================= ADMIN: staff approvals page ================= */
   var A={tab:'pending',list:[],timer:null};
@@ -18953,6 +18969,83 @@ function renderReceiptCases(){
   host.innerHTML=html; rcUpdateBulk();
 }
 
+/* ---- Receipt Cases → Funding Panel (review, edit, confirm) ---- */
+var _rcPush=[];
+function rcPushOpen(){
+  if(_blockIfViewOnly()) return;
+  var ticked=_RC.filter(function(c){return _rcSel[c.id] && c.status!=='collected';});
+  var list=ticked.length?ticked:rcFiltered(true).filter(function(c){return c.status!=='collected';});
+  if(!list.length){ toast('No pending receipts to push','warning'); return; }
+  var month=list[0].month || new Date().toISOString().slice(0,7);
+  _rcPush=list.slice().sort(function(a,b){return (a.customer||'').localeCompare(b.customer||'');}).map(function(c){
+    return {on:true,rcId:c.id,customer:c.customer||'',loan:c.loan||'',inName:c.inName||'',amount:parseFloat(c.amount)||0};
+  });
+  var old=document.getElementById('rc-push-modal'); if(old) old.remove();
+  var d=document.createElement('div'); d.id='rc-push-modal';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+  d.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;padding:20px;width:min(960px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:10px">'
+    +'<div style="font-size:18px;font-weight:800">Check before pushing to Funding Panel</div>'
+    +'<label style="font-size:13px">Funding month: <input type="month" id="rc-push-month" value="'+month+'" onchange="rcPushMark();rcPushDraw()"></label>'
+    +'<div id="rc-push-list" style="overflow:auto;flex:1;min-height:120px"></div>'
+    +'<div id="rc-push-total" style="font-size:16px;font-weight:800"></div>'
+    +'<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">'
+    +'<button class="top-btn" onclick="rcPushAdd()">+ Add Customer</button>'
+    +'<button class="top-btn" onclick="document.getElementById(\'rc-push-modal\').remove()">Cancel</button>'
+    +'<button class="top-btn accent" onclick="rcPushConfirm()">Confirm &amp; Push</button></div></div>';
+  document.body.appendChild(d);
+  rcPushMark(); rcPushDraw();
+}
+/* untick anything already funded in the chosen month, so nothing goes in twice by mistake */
+function rcPushMark(){
+  var m=document.getElementById('rc-push-month').value;
+  _rcPush.forEach(function(r){
+    var dup=(DB.fundings||[]).some(function(f){ return _fundMonth(f)===m && ((r.rcId&&f.rcId===r.rcId) || (r.loan&&_rcLoanKey(f.loan)===_rcLoanKey(r.loan))); });
+    if(dup) r.on=false; else if(r.dup) r.on=true;
+    r.dup=dup;
+  });
+}
+function rcPushDraw(){
+  var inp=function(i,k,w,type){ return '<input '+(type?'type="'+type+'" min="0" ':'')+'value="'+_rcEsc(String(_rcPush[i][k]))+'" oninput="_rcPush['+i+'].'+k+'=this.value;rcPushTotal()" style="width:'+w+';padding:5px;border:1px solid #ccc;border-radius:6px">'; };
+  document.getElementById('rc-push-list').innerHTML='<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Add</th><th>#</th><th>Customer</th><th>Loan No.</th><th>In Name</th><th>Funding Amt (₹)</th></tr>'
+    +_rcPush.map(function(r,i){ return '<tr style="border-top:1px solid #eee;background:'+(r.dup?'#fef3c7':'transparent')+'"><td style="padding:5px"><input type="checkbox" '+(r.on?'checked':'')+' onchange="_rcPush['+i+'].on=this.checked;rcPushTotal()"></td><td>'+(i+1)+'</td><td>'
+      +inp(i,'customer','95%')+(r.dup?'<div style="font-size:11px;color:#b45309">Already funded in this month</div>':'')+'</td><td>'+inp(i,'loan','140px')+'</td><td>'+inp(i,'inName','100px')+'</td><td>'+inp(i,'amount','110px','number')+'</td></tr>'; }).join('')+'</table>';
+  rcPushTotal();
+}
+function rcPushTotal(){
+  var sel=_rcPush.filter(function(r){return r.on;});
+  document.getElementById('rc-push-total').textContent=sel.length+' cases selected · Total '+_rcMoney(sel.reduce(function(t,r){return t+(parseFloat(r.amount)||0);},0));
+}
+function rcPushAdd(){
+  _rcPush.push({on:true,rcId:'',customer:'',loan:'',inName:'',amount:''}); rcPushDraw();
+  var l=document.getElementById('rc-push-list'); l.scrollTop=l.scrollHeight;
+}
+async function rcPushConfirm(){
+  var month=document.getElementById('rc-push-month').value;
+  var sel=_rcPush.filter(function(r){return r.on;});
+  if(!month){ toast('Select the funding month','warning'); return; }
+  if(!sel.length){ toast('Nothing selected','warning'); return; }
+  if(sel.some(function(r){return !(parseFloat(r.amount)>0) || !(r.customer.trim()||r.loan.trim());})){ toast('Every selected row needs a name and an amount','warning'); return; }
+  var total=sel.reduce(function(t,r){return t+parseFloat(r.amount);},0);
+  if(!window.confirm('Push '+sel.length+' cases, total '+_rcMoney(total)+', to the Funding Panel for '+_rcMonthLabel(month)+'?')) return;
+  // password = current time on this computer in 24-hour HHMM (previous minute also accepted)
+  var pass=window.prompt('Enter password to push');
+  if(pass===null) return;
+  var hhmm=function(d){ return String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0'); };
+  if([hhmm(new Date()), hhmm(new Date(Date.now()-60000))].indexOf(pass.trim())<0){ toast('Wrong password — nothing was pushed','error'); return; }
+  if(!document.getElementById('rc-push-modal')) return;
+  document.getElementById('rc-push-modal').remove();
+  sel.forEach(function(r){
+    var loan=r.loan.trim() || ('POOL-'+Date.now()+'-'+Math.random().toString(36).slice(2,6));
+    var e={id:_fundingId(),loan:loan,customer:r.customer.trim()||getFundingCustomerName(loan)||'',amount:parseFloat(r.amount),bank:'',inName:r.inName.trim(),
+      date:month+'-01',month:month,remarks:'From Receipt Cases',rcId:r.rcId,ts:new Date().toISOString(),editedTs:null,receipts:[]};
+    DB.fundings.push(e);
+    syncEntryToExcel('fundings',[e.date,e.month,e.loan,e.customer,e.amount,e.bank,e.inName,e.remarks]);
+  });
+  _rcSel={};
+  await saveToIDB();
+  renderRecordTable(); renderFundingPool(); renderFundingPanel(); renderReceiptCases();
+  toast(sel.length+' cases pushed to Funding Panel ('+_rcMoney(total)+')','success');
+}
 function rcClearFilters(){ ['rc-q-name','rc-q-loan','rc-month','rc-status','rc-inname-f','rc-from','rc-to'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderReceiptCases(); }
 function rcSetStatusFilter(s){ var e=document.getElementById('rc-status'); if(e) e.value=s; renderReceiptCases(); }
 
@@ -20450,6 +20543,67 @@ function szExport(){
   d.addEventListener('drop',function(e){e.preventDefault();d.style.borderColor='#cbd5e1';szImport(e.dataTransfer.files);});
 })();
 
+</script>
+<script id="kd-portfolio-logos">
+/* ===== Portfolio logos on the finance selection screen (admin uploads, synced to all devices) ===== */
+(function(){
+  var PATH='kd_finance_logos', CACHE='kd_finance_logos_v1', logos={};
+  try{ logos=JSON.parse(localStorage.getItem(CACHE)||'{}')||{}; }catch(e){}
+  function isAdmin(){ try{ return !!_currentUser && _currentUser.role==='admin'; }catch(e){ return false; } }
+  function cache(){ try{ localStorage.setItem(CACHE,JSON.stringify(logos)); }catch(e){} }
+  function keyOf(card){ var m=(card.getAttribute('onclick')||'').match(/openFinanceWithPin\('([^']+)'\)/); return m&&m[1]; }
+  function paint(){
+    document.querySelectorAll('.hub-cards .hub-card').forEach(function(card){
+      var key=keyOf(card), em=card.querySelector('.hub-emblem'); if(!key||!em) return;
+      if(em.dataset.orig===undefined){ em.dataset.orig=em.getAttribute('style')||''; }
+      em.setAttribute('style',em.dataset.orig);
+      if(logos[key]){ em.style.background='#fff url("'+logos[key]+'") center/contain no-repeat'; em.style.color='transparent'; em.style.width='96px'; }
+      var bar=card.querySelector('.kd-logo-tools'); if(bar) bar.remove();
+      if(!isAdmin()) return;
+      card.style.position='relative';
+      bar=document.createElement('div'); bar.className='kd-logo-tools';
+      bar.style.cssText='position:absolute;top:8px;left:8px;display:flex;gap:4px;z-index:2';
+      var btn=function(text,fn){ var b=document.createElement('button'); b.type='button'; b.textContent=text;
+        b.style.cssText='font-size:10px;padding:3px 7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;cursor:pointer';
+        b.onclick=function(ev){ ev.stopPropagation(); fn(); }; bar.appendChild(b); };
+      btn(logos[key]?'Change logo':'+ Logo',function(){ pick(key); });
+      if(logos[key]) btn('Remove',function(){ if(window.confirm('Remove this logo?')) save(key,null); });
+      bar.onclick=function(ev){ ev.stopPropagation(); };
+      card.appendChild(bar);
+    });
+  }
+  function save(key,data){
+    if(!isAdmin()) return;
+    if(data) logos[key]=data; else delete logos[key];
+    cache(); paint();
+    _rtdb.ref(PATH+'/'+key).set(data).then(function(){ toast(data?'Logo saved':'Logo removed','success'); })
+      .catch(function(){ toast('Logo saved on this computer only — server sync failed','warning'); });
+  }
+  function pick(key){
+    var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange=function(){
+      var file=inp.files[0]; if(!file) return;
+      var url=URL.createObjectURL(file), img=new Image();
+      img.onload=function(){
+        var k=Math.min(1,240/Math.max(img.width||240,img.height||240)), c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round((img.width||240)*k)); c.height=Math.max(1,Math.round((img.height||240)*k));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        URL.revokeObjectURL(url); save(key,c.toDataURL('image/png'));
+      };
+      img.onerror=function(){ URL.revokeObjectURL(url); toast('Could not read that image','error'); };
+      img.src=url;
+    };
+    inp.click();
+  }
+  function init(){
+    var box=document.querySelector('.hub-cards'), hub=document.getElementById('hub-screen');
+    if(box) new MutationObserver(paint).observe(box,{childList:true});
+    if(hub) new MutationObserver(paint).observe(hub,{attributes:true,attributeFilter:['style']});
+    paint();
+    try{ _rtdb.ref(PATH).on('value',function(snap){ logos=snap.val()||{}; cache(); paint(); },function(){}); }catch(e){}
+  }
+  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
 </script>
 </body>
 </html>
