@@ -2765,6 +2765,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <input class="adm-input" type="password" id="adm-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') adminPanelLogin(); if(event.key==='Escape') closeAdminLogin();">
     <div class="adm-err" id="adm-error">Incorrect admin password.</div>
     <button class="adm-btn" id="adm-btn" onclick="adminPanelLogin()"><span id="adm-btn-text">Authorize</span></button>
+    <button class="adm-btn ghost" id="adm-fp-btn" style="display:none" onclick="adminFingerprintLogin()"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;margin-right:6px">fingerprint</span>Fingerprint Unlock</button>
     <button class="adm-btn ghost" onclick="_selectedRole='admin';openFaceModal('login')"><span class="material-icons-round" style="font-size:16px;vertical-align:-3px;margin-right:6px">face</span>Face Unlock</button>
     <button class="adm-back" onclick="closeAdminLogin()">&larr; Back to staff login</button>
   </div>
@@ -4646,6 +4647,27 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
           <span>Status</span>
           <strong id="ai-key-status" style="color:var(--text3)">Checking…</strong>
         </div>
+      </div>
+    </div>
+
+    <!-- Admin Fingerprint Lock — admin only -->
+    <div class="settings-card" id="admin-fp-card" style="display:none">
+      <h3><span class="material-icons-round">fingerprint</span>Admin Fingerprint Lock</h3>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--text2)">
+        <div style="background:var(--bg4);border:1px solid var(--border2);border-radius:var(--r2);padding:12px;color:var(--text3);font-size:12px;line-height:1.6">
+          <span class="material-icons-round" style="font-size:15px;vertical-align:middle;margin-right:6px;color:var(--gold)">info</span>
+          Register this device's fingerprint to open the Admin Panel directly with one touch. Works only for Admin. Register on each device you use; the password still works as a backup.
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span>Status</span>
+          <strong id="fp-reg-status" style="color:var(--text3)">Checking…</strong>
+        </div>
+        <button class="top-btn" style="border-color:rgba(240,180,41,0.45);color:var(--gold)" onclick="adminFingerprintRegister()">
+          <span class="material-icons-round mi">fingerprint</span>Register / Re-register Fingerprint
+        </button>
+        <button class="top-btn" style="border-color:rgba(231,76,60,0.4);color:var(--red)" onclick="adminFingerprintRemove()">
+          <span class="material-icons-round mi">delete</span>Remove Fingerprint
+        </button>
       </div>
     </div>
 
@@ -12667,7 +12689,7 @@ const STAFF_HIDE_FN = [
   'connectExcelSync','backfillExcelSync','clearExcelReportSync','downloadExcelReport','downloadExcelReportFromModal','handleExcelReportFile',
   'doBackup','doBackupCollections','doBackupFull','doBackupRecords','adminRunBackupNow',
   'clearRecentTasks','clearAuditLog','exportAuditLog','saveCommissionPct',
-  'adminChangePassword','adminSetDeleteMonthPassword','adminSetFinancePassword','adminSendBroadcast','adminClearBroadcast','adminSaveAbSettings',
+  'adminFingerprintRegister','adminFingerprintRemove','adminChangePassword','adminSetDeleteMonthPassword','adminSetFinancePassword','adminSendBroadcast','adminClearBroadcast','adminSaveAbSettings',
   'confirmCustomFinance','toggleCustomBox','deleteCustomFinance',
   // funding panel, receipt cases, repo vehicles, cash ledger
   'saveFPEntry','deleteFPEntry','fpAttachProof','fpDeleteMonth','confirmFundingImport','openFundingImportModal','deleteJune2026FundingBatch',
@@ -12860,6 +12882,7 @@ function toggleAdminLogin(){
     var l=ov.querySelector('.adm-logo'); if(l){ l.style.animation='none'; void l.offsetWidth; l.style.animation=''; }
     requestAnimationFrame(function(){ ov.classList.add('show'); });
     var pw=document.getElementById('adm-password'); pw.value=''; document.getElementById('adm-error').style.display='none';
+    try{ _admFpPrepare(); }catch(e){}
     setTimeout(function(){ pw.focus(); _admBusy=false; },600);
     if(logo) setTimeout(function(){ logo.style.animation=''; },500);
   },780);
@@ -12985,6 +13008,8 @@ function _startSession(){
     document.getElementById('admin-users-card').style.display='';
     document.getElementById('staff-info-card').style.display='none';
     document.getElementById('director-info-card').style.display='none';
+    var _fpc=document.getElementById('admin-fp-card'); if(_fpc) _fpc.style.display='';
+    try{ _refreshFingerprintStatus(); }catch(e){}
     loadPasswordsForDisplay();
     addAuditLog('LOGIN', 'Admin logged in', 'admin');
   } else if(_currentUser.role==='director'){
@@ -12996,6 +13021,7 @@ function _startSession(){
     document.getElementById('salary-nav-item').style.display='';
     document.getElementById('audit-nav-item').style.display='';
     document.getElementById('attendance-nav-item').style.display='';
+    var _fpc2=document.getElementById('admin-fp-card'); if(_fpc2) _fpc2.style.display='none';
     document.getElementById('admin-pass-card').style.display='none';
     document.getElementById('admin-users-card').style.display='';
     document.getElementById('staff-info-card').style.display='none';
@@ -13010,6 +13036,7 @@ function _startSession(){
     document.getElementById('salary-nav-item').style.display='none';
     document.getElementById('audit-nav-item').style.display='none';
     document.getElementById('attendance-nav-item').style.display='none';
+    var _fpc2=document.getElementById('admin-fp-card'); if(_fpc2) _fpc2.style.display='none';
     document.getElementById('admin-pass-card').style.display='none';
     document.getElementById('admin-users-card').style.display='none';
     document.getElementById('staff-info-card').style.display='';
@@ -17812,7 +17839,103 @@ async function _refreshFaceRegStatus(){
 }
 
 // =====================================================================
+// ===== ADMIN FINGERPRINT LOCK (WebAuthn platform authenticator) =====
+// Admin-only. Credential id is stored per device in localStorage and
+// mirrored in Firebase (kd_auth/users/admin/fingerprints/<deviceKey>).
+// =====================================================================
+const FP_LS_KEY = 'kd_admin_fp_cred';
+function _fpSupported(){ return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); }
+function _fpB64(buf){ var b=new Uint8Array(buf),s=''; for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function _fpBuf(str){ str=str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length%4) str+='='; var bin=atob(str),a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a.buffer; }
+function _fpGetLocal(){ try{ return localStorage.getItem(FP_LS_KEY)||''; }catch(e){ return ''; } }
+function _fpSetLocal(v){ try{ if(v) localStorage.setItem(FP_LS_KEY,v); else localStorage.removeItem(FP_LS_KEY); }catch(e){} }
+
+async function _admFpPrepare(){
+  var btn=document.getElementById('adm-fp-btn'); if(!btn) return;
+  var ok=false;
+  try{
+    if(_fpSupported() && _fpGetLocal()){
+      ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    }
+  }catch(e){}
+  btn.style.display = ok ? '' : 'none';
+}
+
+async function adminFingerprintLogin(){
+  var err=document.getElementById('adm-error'), btn=document.getElementById('adm-fp-btn');
+  err.style.display='none';
+  var cred=_fpGetLocal();
+  if(!_fpSupported() || !cred){ err.style.display='block'; err.textContent='No fingerprint set up on this device. Log in with password, then enable it in Settings.'; return; }
+  btn.disabled=true;
+  try{
+    var assertion = await navigator.credentials.get({ publicKey:{
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{ type:'public-key', id:_fpBuf(cred), transports:['internal'] }],
+      userVerification:'required',
+      timeout:60000
+    }});
+    if(assertion){
+      _selectedRole='admin'; _currentUser={role:'admin'};
+      _startSession();
+      try{ addAuditLog('LOGIN','Admin logged in via Fingerprint','admin'); }catch(e){}
+    }
+  }catch(e){
+    err.style.display='block';
+    err.textContent = (e && e.name==='NotAllowedError') ? 'Fingerprint cancelled or not recognized.' : 'Fingerprint error: '+(e.message||e);
+  }
+  btn.disabled=false;
+}
+
+async function adminFingerprintRegister(){
+  if(!_currentUser || _currentUser.role!=='admin'){ toast('Admin only','error'); return; }
+  if(!_fpSupported()){ toast('Fingerprint needs HTTPS and a device with fingerprint/biometric lock','error'); return; }
+  try{
+    var avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    if(!avail){ toast('No fingerprint / screen-lock biometric available on this device','error'); return; }
+    var cred = await navigator.credentials.create({ publicKey:{
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp:{ name:'KD Enterprises RMS' },
+      user:{ id:new TextEncoder().encode('kd-admin'), name:'admin', displayName:'KD Admin' },
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'discouraged' },
+      timeout:60000, attestation:'none'
+    }});
+    var id=_fpB64(cred.rawId);
+    _fpSetLocal(id);
+    var devKey=id.slice(0,20).replace(/[.#$\[\]\/]/g,'_');
+    await _rtdb.ref(AUTH_PATH+'/users/admin/fingerprints/'+devKey).set({ registeredAt:Date.now(), device:(navigator.platform||'device') });
+    try{ addAuditLog('SETTINGS','Admin registered Fingerprint Lock','admin'); }catch(e){}
+    toast('Fingerprint registered','success');
+    _refreshFingerprintStatus();
+  }catch(e){
+    toast((e && e.name==='NotAllowedError') ? 'Fingerprint registration cancelled' : 'Fingerprint error: '+(e.message||e),'error');
+  }
+}
+
+async function adminFingerprintRemove(){
+  if(!_currentUser || _currentUser.role!=='admin'){ toast('Admin only','error'); return; }
+  if(!_fpGetLocal()){ toast('No fingerprint registered on this device','error'); return; }
+  if(!confirm('Remove fingerprint unlock from this device?')) return;
+  try{
+    var id=_fpGetLocal(), devKey=id.slice(0,20).replace(/[.#$\[\]\/]/g,'_');
+    await _rtdb.ref(AUTH_PATH+'/users/admin/fingerprints/'+devKey).remove();
+  }catch(e){}
+  _fpSetLocal('');
+  try{ addAuditLog('SETTINGS','Admin removed Fingerprint Lock','admin'); }catch(e){}
+  toast('Fingerprint removed','success');
+  _refreshFingerprintStatus();
+}
+
+function _refreshFingerprintStatus(){
+  var el=document.getElementById('fp-reg-status'); if(!el) return;
+  if(!_fpSupported()){ el.textContent='Not supported here'; el.style.color='var(--text3)'; return; }
+  if(_fpGetLocal()){ el.textContent='✅ Active on this device'; el.style.color='var(--green)'; }
+  else{ el.textContent='Not registered on this device'; el.style.color='var(--text3)'; }
+}
+
+// =====================================================================
 // ===== CIBIL SEARCH MODULE — synced via Firebase RTDB (kd_cibil/*) =====
+
 // Uses the same _rtdb connection as the rest of the app. Isolated under
 // its own top-level "kd_cibil" node so it never touches other app data.
 // =====================================================================
