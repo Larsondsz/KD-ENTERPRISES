@@ -11706,6 +11706,7 @@ function toggleSidebar(){
 
 // PAGE NAVIGATION
 function showPage(name){
+  if(_staffBlockedPage(name)){ toast('Not available for Staff accounts','error'); return; }
   if(name==='admin' && (!_currentUser || (_currentUser.role!=='admin' && _currentUser.role!=='director'))){
     toast('Admin access required','error'); return;
   }
@@ -12287,6 +12288,78 @@ function _blockIfViewOnly(){
   }
   return false;
 }
+
+/* ===================== STAFF PERMISSION LOCK =====================
+   Staff can:  view data, call / WhatsApp, quick-log a call, use "Update Case",
+               and edit the timeline entries that Update Case creates (pencil icon).
+   Staff can NOT: add, edit, delete, import, export, back up, change settings,
+               or open the Data / Funding / Receipt / Excel Report pages.
+   To give Staff a feature back, delete its name from the lists below. */
+const STAFF_HIDE_FN = [
+  // case / record changes
+  'openAddCaseModal','saveAddCase','importFeedbackExcel','exportFeedbackExcel','exportData',
+  'setStatus','savePTPData','addNote','openFUModal','saveFU','markFUDone','saveSettlement',
+  'openFundingModal','saveFunding','deleteFunding','editFunding',
+  'deletePayment','openEditPayment','saveEditPayment','deleteRecentCollection','saveCollection',
+  'deleteActionEntry',
+  // import / archive / month admin
+  'importFile','handleFileInput','impConfirm','remapExistingRecords',
+  'deleteBatch','permanentDeleteBatch','restoreBatch','toggleBatchHide','exportBatchData',
+  'exportArchiveMonth','exportMonthlyReport','toggleCurrentMonthVisibility','_restoreHiddenMonth','_dmpSubmit',
+  // seizure list, CIBIL, Excel, backups, logs, admin
+  'szImport','szClearAll','szExport','deleteCibilDatabase','handleCibilFileInput',
+  'connectExcelSync','backfillExcelSync','clearExcelReportSync','downloadExcelReport','downloadExcelReportFromModal','handleExcelReportFile',
+  'doBackup','doBackupCollections','doBackupFull','doBackupRecords','adminRunBackupNow',
+  'clearRecentTasks','clearAuditLog','exportAuditLog','saveCommissionPct',
+  'adminChangePassword','adminSetDeleteMonthPassword','adminSetFinancePassword','adminSendBroadcast','adminClearBroadcast','adminSaveAbSettings',
+  'confirmCustomFinance','toggleCustomBox','deleteCustomFinance',
+  // funding panel, receipt cases, repo vehicles, cash ledger
+  'saveFPEntry','deleteFPEntry','fpAttachProof','fpDeleteMonth','confirmFundingImport','openFundingImportModal','deleteJune2026FundingBatch',
+  'openFundingPaidModal','downloadFundingExcel','downloadFundingCustomersExcel','downloadFilteredFundingReport','openFundingExportModal',
+  'saveReceipt','deleteReceipt','openReceiptModal','rcOpenModal','rcSave','rcDelete','rcOpenImport','rcImportConfirm','rcAskCollect','rcSetStatus',
+  'rcPushOpen','rcBulkCollect','rcDownloadExcel','rcQuickAttach','rcFilesAddMore','rcDeleteOneFile',
+  'rvOpenModal','rvSave','rvDelete','rvDeleteOne','rvQuickAttach','rvFilesAddMore','rvpQuickAttach','rvpAddMore','rvpDeleteOne','rvDoExport','rvOpenExport',
+  'cgOpenModal','cgSave','cgDelete','cgExport'
+];
+// shown but not clickable (read-only for Staff)
+const STAFF_DISABLE_FN = ['toggleFlag','setContactability','_togglePTPFields'];
+// pages Staff cannot open
+const STAFF_HIDDEN_PAGES = ['import','allocations','alloc-manager','missing-cases','archives','monthly-report','funding-panel','receipt-cases','excel-report','cash-ledger','staff-subs'];
+
+let _staffLockOn = false;
+const _staffOrigFn = {};
+function _isStaffUser(){ return !!(_currentUser && _currentUser.role === 'staff'); }
+function _staffBlockedPage(name){ return _isStaffUser() && STAFF_HIDDEN_PAGES.indexOf(name) > -1; }
+function _applyStaffLock(){
+  if(_staffLockOn) return;
+  _staffLockOn = true;
+  document.body.classList.add('role-staff');
+  let st = document.getElementById('kd-staff-lock-css');
+  if(!st){ st = document.createElement('style'); st.id = 'kd-staff-lock-css'; document.head.appendChild(st); }
+  const sel = function(attr, n){ return 'body.role-staff [' + attr + '*="' + n + '("]'; };
+  const both = function(n){ return sel('onclick', n) + ',' + sel('onchange', n); };
+  const hide = STAFF_HIDE_FN.map(both)
+    .concat(STAFF_HIDDEN_PAGES.map(function(p){ return 'body.role-staff [onclick*="showPage(\'' + p + '\')"]'; })).join(',');
+  const dis = STAFF_DISABLE_FN.map(both).join(',');
+  st.textContent = hide + '{display:none!important}' + dis + '{pointer-events:none!important;opacity:.55}';
+  STAFF_HIDE_FN.concat(STAFF_DISABLE_FN).forEach(function(n){
+    const f = window[n];
+    if(typeof f !== 'function' || _staffOrigFn[n]) return;
+    _staffOrigFn[n] = f;
+    window[n] = function(){ toast('Not allowed — Staff can only update cases','error'); return false; };
+  });
+  document.querySelectorAll('#sidebar .nav-section').forEach(function(el){
+    if(el.textContent.trim().toLowerCase() === 'data'){ el.setAttribute('data-staff-hid','1'); el.style.display = 'none'; }
+  });
+}
+function _removeStaffLock(){
+  if(!_staffLockOn) return;
+  _staffLockOn = false;
+  document.body.classList.remove('role-staff');
+  const st = document.getElementById('kd-staff-lock-css'); if(st) st.textContent = '';
+  Object.keys(_staffOrigFn).forEach(function(n){ window[n] = _staffOrigFn[n]; delete _staffOrigFn[n]; });
+  document.querySelectorAll('#sidebar .nav-section[data-staff-hid]').forEach(function(el){ el.style.display = ''; el.removeAttribute('data-staff-hid'); });
+}
 let _sessionTimer = null;
 let _sessionWarningTimer = null;
 let _sessionCountdownTimer = null;
@@ -12529,6 +12602,7 @@ async function _initDefaultPasswords(){
 
 function _startSession(){
   try{ _adminOverlayHide(); }catch(e){}
+  try{ if(_isStaffUser()) _applyStaffLock(); else _removeStaffLock(); }catch(e){ console.warn('staff lock',e); }
   document.body.classList.remove('mode-recovery','mode-management');
   document.getElementById('auth-screen').style.display='none';
   if(_currentUser.role==='admin'){
@@ -12648,6 +12722,7 @@ function doLogout(){
   if(_sessionCountdownTimer){ clearInterval(_sessionCountdownTimer); _sessionCountdownTimer=null; }
   _endLiveSession();
   if(_liveSessionsListenerRef){ _liveSessionsListenerRef.off(); _liveSessionsListenerRef=null; }
+  try{ _removeStaffLock(); }catch(e){}
   _currentUser=null;
   _fbUnsubscribeAll();
   DB={records:[],collections:[],followups:[],actions:{},notes:{},allocations:[],recordMeta:{},fundings:[],flags:{},fundingPool:{base:0,log:[],baseByMonth:{}}};
@@ -13963,7 +14038,16 @@ function _salarySlipPrintableHtml(d){
   .total-row td{font-weight:700;border-top:2px solid #222;border-bottom:none}
   .footer{margin-top:28px;font-size:11px;color:#999;text-align:center;border-top:1px solid #eee;padding-top:12px}
   @media print{ body{background:#fff;padding:0} .sheet{border:none;padding:0} }
-</style></head>
+</style><style id="kd-staff-static-css">
+/* Staff accounts: view + Update Case only (see STAFF PERMISSION LOCK in the main script) */
+body.role-staff #detail-header button[title="Edit this case"]{display:none!important}
+body.role-staff .note-input-row{display:none!important}
+body.role-staff .ptp-toggle{pointer-events:none!important;opacity:.55}
+body.role-staff .hub-add-card,body.role-staff #custom-finance-box{display:none!important}
+body.role-staff #page-collection .collection-form{display:none!important}
+body.role-staff #page-records .page-header .dropdown{display:none!important}
+</style>
+</head>
 <body>
   <div class="sheet">
     <div style="display:flex;align-items:center;gap:14px">
@@ -18778,13 +18862,14 @@ function buildExtra(){
   extra.appendChild(head);
   extra.appendChild(item('search','Search accounts',function(){ if(typeof openCommandPalette==='function') openCommandPalette(); }));
   var imp = topbar.querySelector('.top-btn.accent'); 
+  var _stf = (typeof _isStaffUser==='function' && _isStaffUser());
   if(typeof backToHub==='function' && $('back-to-hub-btn') && $('back-to-hub-btn').style.display==='flex')
     extra.appendChild(item('grid_view','All Finances',function(){ backToHub(); }));
   if(typeof backToWorkspaceChooser==='function' && window._currentUser!==undefined && _currentUser && _currentUser.role==='admin')
     extra.appendChild(item('swap_horiz','Switch Workspace',function(){ backToWorkspaceChooser(); }));
-  if($('xl-sync-btn')) extra.appendChild(item('grid_on', ($('xl-sync-btn').textContent||'Connect Excel').replace(/\s+/g,' ').trim().replace(/^grid_on\s*/,''),function(){ $('xl-sync-btn').click(); }));
-  var bf=$('xl-backfill-btn'); if(bf && bf.style.display!=='none') extra.appendChild(item('history','Backfill Old Entries',function(){ bf.click(); }));
-  extra.appendChild(item('backup','Download Backup',function(){ if(typeof doBackup==='function') doBackup(); }));
+  if(!_stf && $('xl-sync-btn')) extra.appendChild(item('grid_on', ($('xl-sync-btn').textContent||'Connect Excel').replace(/\s+/g,' ').trim().replace(/^grid_on\s*/,''),function(){ $('xl-sync-btn').click(); }));
+  var bf=$('xl-backfill-btn'); if(!_stf && bf && bf.style.display!=='none') extra.appendChild(item('history','Backfill Old Entries',function(){ bf.click(); }));
+  if(!_stf) extra.appendChild(item('backup','Download Backup',function(){ if(typeof doBackup==='function') doBackup(); }));
   var st=$('session-time-display'); 
   if(st){ var t=document.createElement('div'); t.className='nav-section'; t.textContent='Session time left: '+st.textContent; extra.appendChild(t); }
   extra.appendChild(item('logout','Logout',function(){ if(typeof doLogout==='function') doLogout(); },'danger'));
