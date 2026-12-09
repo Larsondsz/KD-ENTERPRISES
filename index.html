@@ -3272,6 +3272,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <option value="week">Last 7 days</option>
       </select>
       <span>(follows the filters below; click a card to filter)</span>
+      <button type="button" id="acc-refresh-btn" class="top-btn" onclick="accRefresh(this)" title="Refresh the list and calling counts" style="margin-left:auto;padding:5px 12px;font-size:12px"><span class="material-icons-round mi" style="font-size:16px">refresh</span>Refresh</button>
     </div>
     <div class="call-stats" id="call-stats">
       <div class="cs-card cs-ok" id="cs-called" onclick="csQuick('called',0)"><div class="cs-label">Called cases</div><div class="cs-val">0</div><div class="cs-sub"></div></div>
@@ -3296,7 +3297,13 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <select class="filter-select" id="f-callstat" onchange="applyFilters()" title="Filter by calling status">
         <option value="">All Calls</option>
         <option value="called">📞 Called</option>
-        <option value="uncalled">📵 Uncalled</option>
+        <option value="uncalled" selected>📵 Uncalled</option>
+      </select>
+      <select class="filter-select" id="f-filestat" onchange="applyFilters()" title="Filter by case status set in Update Case">
+        <option value="">All Cases</option>
+        <option value="Active">🟢 Active Cases</option>
+        <option value="Not Active">🔴 Not Active</option>
+        <option value="none">⚪ Not Updated Yet</option>
       </select>
       <button class="filter-btn" id="acc-more-filters-btn" onclick="openAccFilterDrawer()" style="position:relative">
         <span class="material-icons-round" style="font-size:14px">tune</span>More Filters
@@ -6434,12 +6441,12 @@ async function quickLogCall(loan, custName){
     const idx = DB.actions[loan].indexOf(entry);
     if(idx>=0) DB.actions[loan].splice(idx,1);
     await saveToIDB();
-    if(document.getElementById('page-records').classList.contains('active')) renderRecordTable();
+    if(document.getElementById('page-records').classList.contains('active')) refreshRecordsKeepPage();
     if(currentDetailLoan===loan) openDetail(loan);
     toast('Call log removed','warning');
   });
   // Refresh whichever view is currently visible so the "Called" badge appears immediately.
-  if(document.getElementById('page-records').classList.contains('active')) renderRecordTable();
+  if(document.getElementById('page-records').classList.contains('active')) refreshRecordsKeepPage();
   if(currentDetailLoan===loan) openDetail(loan);
 }
 // Small pill shown next to a case's mobile number when it has been called today.
@@ -6447,7 +6454,7 @@ function _calledTodayBadge(loan){
   const acts = DB.actions[loan];
   if(!acts || !acts.length) return '';
   const today = new Date(); today.setHours(0,0,0,0);
-  const calls = acts.filter(a=>a.type==='Call Done' && new Date(a.ts) >= today);
+  const calls = acts.filter(a=>(a.type==='Call Done'||a.type==='File Update') && new Date(a.ts) >= today);
   if(!calls.length) return '';
   const last = calls.slice().sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0];
   const time = new Date(last.ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
@@ -7224,7 +7231,7 @@ function _togglePTPFields(loan){
 
 // CALLING STATS (Called / Uncalled / BKT 2 called / BKT 3 called)
 function _csIsCalled(loan, period, todayStart, weekStart, now){
-  const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done');
+  const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done'||a.type==='File Update');
   if(!calls.length) return false;
   if(period==='ever') return true;
   const from = period==='today' ? todayStart : weekStart;
@@ -7291,6 +7298,7 @@ function applyFilters(){
   const fContact = document.getElementById('f-contact')?.value||'';
   const fPTP = document.getElementById('f-ptp')?.value||'';
   const fCallStat = document.getElementById('f-callstat')?.value||'';
+  const fFileStat = document.getElementById('f-filestat')?.value||'';
   const csPeriod = document.getElementById('cs-period')?.value||'ever';
   const _statPool = [];
   const q = (document.getElementById('global-search')?.value||'').toLowerCase().trim();
@@ -7370,7 +7378,7 @@ function applyFilters(){
         if(!_loanCollectedInRange(loan, from, to)) return false;
       } else if(cat==='uncalled'){
         const period = rest[0];
-        const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done');
+        const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done'||a.type==='File Update');
         if(period==='ever'){ if(calls.length) return false; }
         else {
           const from = period==='today' ? todayStart : weekStart;
@@ -7381,6 +7389,11 @@ function applyFilters(){
         const hasColl = _loanCollectedInRange(loan, todayStart, now);
         if(hasAct || hasColl) return false;
       }
+    }
+    // Case status filter (Active / Not Active, set via Update Case)
+    if(fFileStat){
+      const _fs = (DB.recordMeta[getLoan(r)]||{}).fileStatus||'';
+      if(fFileStat==='none' ? !!_fs : _fs!==fFileStat) return false;
     }
     // Flag filter
     if(_showFlaggedOnly && !DB.flags[getLoan(r)]) return false;
@@ -7418,9 +7431,28 @@ function applyFilters(){
   currentPage=1;
   renderRecordTable();
 }
+// Re-apply the filters after a call/update so a just-called case jumps out of the
+// Uncalled list (into the Called panel) - and stay on the same page of the table.
+// Refresh button on Accounts: re-applies every filter, recounts Called/Uncalled and re-draws the table (keeps the current page)
+function accRefresh(btn){
+  const ic = btn && btn.querySelector('.material-icons-round');
+  if(ic){ ic.style.transition='transform .6s'; ic.style.transform='rotate(360deg)'; setTimeout(function(){ ic.style.transition='none'; ic.style.transform=''; },650); }
+  try{ refreshRecordsKeepPage(); }catch(e){ console.warn(e); }
+  try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
+  toast('Refreshed','success');
+}
+function refreshRecordsKeepPage(){
+  const p = currentPage;
+  applyFilters();
+  if(p > 1){
+    const pages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+    currentPage = Math.min(p, pages);
+    renderRecordTable();
+  }
+}
 function clearFilters(){
-  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat'].forEach(id=>{
-    const el=document.getElementById(id);if(el)el.value='';
+  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat','f-filestat'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.value=(id==='f-callstat'?'uncalled':'');
   });
   const gs = document.getElementById('global-search');
   if(gs) gs.value='';
@@ -8042,7 +8074,7 @@ async function saveEditedActionEntry(){
   await saveToIDB();
   closeActionModal();
   openDetail(loan);
-  try{ renderRecordTable(); }catch(e){}
+  try{ refreshRecordsKeepPage(); }catch(e){}
   toast('Entry updated','success');
 }
 function openActionModal(loan, type){
@@ -8281,7 +8313,7 @@ async function saveUpdateFile(){
   for(const [cid,list] of _proofJobs){ await _fpSaveProofs('coll', cid, list); }
   closeUpdateFileModal();
   openDetail(loan);
-  renderRecordTable();
+  refreshRecordsKeepPage();
   try{renderDashboard();}catch(e){}
   if(collAmt){
     try{ renderCollectionStats(); renderCollectionTable(); renderFundingPool(); }catch(e){}
