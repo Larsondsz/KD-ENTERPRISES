@@ -3051,6 +3051,10 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <span class="material-icons-round mi">list_alt</span>Accounts
     <span class="nav-badge" id="records-badge">0</span>
   </div>
+  <div class="nav-item" onclick="showPage('important')">
+    <span class="material-icons-round mi">local_fire_department</span>Important Cases
+    <span class="nav-badge" id="imp-nav-badge" style="background:#ea580c">0</span>
+  </div>
   <div class="nav-item" onclick="showPage('seizure-list')">
     <span class="material-icons-round mi">gavel</span>Seizure List
     <span class="nav-badge" id="sz-nav-badge">0</span>
@@ -3267,10 +3271,13 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <div class="call-stats-head">
       <span class="material-icons-round" style="font-size:16px">call</span><b style="color:var(--text2)">Calling progress</b>
       <select id="cs-period" onchange="applyFilters()">
-        <option value="ever">All time</option>
+        <option value="ever">This round</option>
         <option value="today">Today</option>
         <option value="week">Last 7 days</option>
       </select>
+      <span id="rd-chip" style="font-weight:700;font-size:12px;padding:3px 10px;border-radius:99px;background:#dcfce7;color:#15803d">Round 1</span>
+      <button type="button" class="top-btn" onclick="startNewRound()" title="Close this calling round and start the next one — all cases become Uncalled again, nothing is deleted" style="padding:5px 12px;font-size:12px"><span class="material-icons-round mi">replay</span><span id="rd-start-lbl">Start Round 2</span></button>
+      <button type="button" id="rd-cancel-btn" class="top-btn" onclick="cancelCurrentRound()" title="Undo the current round — you choose to keep or delete its data" style="padding:5px 12px;font-size:12px;display:none;color:#b91c1c;border-color:#fca5a5"><span class="material-icons-round mi">undo</span><span id="rd-cancel-lbl">Cancel Round</span></button>
       <span>(follows the filters below; click a card to filter)</span>
       <button type="button" id="acc-refresh-btn" class="top-btn" onclick="accRefresh(this)" title="Refresh the list and calling counts" style="margin-left:auto;padding:5px 12px;font-size:12px"><span class="material-icons-round mi" style="font-size:16px">refresh</span>Refresh</button>
     </div>
@@ -3841,6 +3848,39 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
 
 
 <!-- ===== RECEIPT CASES (upload receipts, track whose receipt is made, mark collected / pending) ===== -->
+<!-- ===== IMPORTANT CASES (auto-ranked from feedback, PTP, calls, bounce) ===== -->
+<style>
+.imp-chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.imp-chip{padding:7px 14px;border-radius:99px;font-size:12.5px;font-weight:700;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155}
+.imp-chip.on{outline:2px solid #0f172a}
+.imp-card{display:grid;grid-template-columns:44px 1fr auto;gap:14px;background:#fff;border:1px solid #e2e8f0;border-left:5px solid #94a3b8;border-radius:12px;padding:14px 16px;margin-bottom:10px;align-items:start}
+.imp-card.t-crit{border-left-color:#dc2626}.imp-card.t-high{border-left-color:#ea580c}.imp-card.t-med{border-left-color:#2563eb}.imp-card.t-low{border-left-color:#cbd5e1}
+.imp-rank{font-weight:800;font-size:18px;color:#94a3b8;text-align:center;padding-top:2px}
+.imp-name{font-weight:700;font-size:15px;color:#0f172a}
+.imp-meta{font-size:12px;color:#64748b;margin:3px 0 7px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.imp-why{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.imp-why span{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:#f1f5f9;color:#334155}
+.imp-why span.g{background:#dcfce7;color:#15803d}.imp-why span.r{background:#fee2e2;color:#b91c1c}.imp-why span.o{background:#ffedd5;color:#c2410c}.imp-why span.b{background:#dbeafe;color:#1d4ed8}
+.imp-fb{font-size:12.5px;color:#334155;background:#f8fafc;border-radius:8px;padding:8px 10px;line-height:1.45}
+.imp-score{text-align:center;min-width:96px}
+.imp-score b{display:block;font-size:22px;color:#0f172a}
+.imp-tier{font-size:10.5px;font-weight:800;letter-spacing:1px;padding:2px 8px;border-radius:5px;color:#fff;display:inline-block;margin-bottom:6px}
+</style>
+<div id="page-important" class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Important Cases</div>
+      <div class="page-sub">Auto-ranked from feedback, PTP, call attempts, bounce amount &amp; flags — work from the top. Updates itself after every call/feedback.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" class="pill-input" id="imp-search" placeholder="Search name / loan..." oninput="renderImportant()" style="width:200px">
+      <button class="top-btn" onclick="renderImportant()"><span class="material-icons-round mi">refresh</span>Refresh</button>
+    </div>
+  </div>
+  <div class="imp-chips" id="imp-chips"></div>
+  <div id="imp-list"></div>
+</div>
+
 <div id="page-receipt-cases" class="page fp-light">
   <div class="page-header">
     <div>
@@ -6216,6 +6256,7 @@ let DB = {
   fundings: [],      // funding entries
   flags: {},         // { loanNum: true } — starred/flagged cases
   fundingPool: { base: 0, log: [] }, // global funding pool: manual base + add/deduct log
+  rounds: [],        // calling rounds: [{n,start,end,summary}]
 };
 let filteredRecords = [];
 let currentPage = 1;
@@ -6257,6 +6298,7 @@ async function _fbSaveMeta(){
       fundings:    DB.fundings,
       flags:       DB.flags,
       fundingPool: DB.fundingPool,
+      rounds:      DB.rounds || [],
     });
     _setSyncState('synced');
   } catch(err){
@@ -6321,6 +6363,7 @@ function _fbSubscribe(){
       DB.fundings     = data.fundings     || [];
       DB.flags        = data.flags        || {};
       DB.fundingPool  = data.fundingPool  || { base: 0, log: [] };
+      DB.rounds       = data.rounds       || [];
     }
     _migrateFundingRecords();
     // Re-render live data (meta only, records separate)
@@ -7229,9 +7272,178 @@ function _togglePTPFields(loan){
   if(fields) fields.style.display = enabled ? 'grid' : 'none';
 }
 
+// ===================== CALLING ROUNDS =====================
+// Round 1 starts at the beginning of time; "Start New Round" closes the current round and opens the next.
+// Nothing is deleted - every call/feedback keeps its timestamp, so it always belongs to the round it was made in.
+function _rdList(){ return (DB.rounds&&DB.rounds.length)?DB.rounds:[{n:1,start:0,end:null}]; }
+function _rdCur(){ const l=_rdList(); return l[l.length-1]; }
+function _rdOf(ts){ const t=new Date(ts).getTime(); let n=1; _rdList().forEach(r=>{ if(t>=(r.start||0)) n=r.n; }); return n; }
+function _rdCalls(loan){ return (DB.actions[loan]||[]).filter(a=>a.type==='Call Done'||a.type==='File Update'); }
+function _rdSummary(r,recs){
+  const st=r.start||0, en=r.end||Infinity; let called=0, calls=0, ptp=0;
+  recs.forEach(rec=>{ const loan=getLoan(rec);
+    const c=_rdCalls(loan).filter(a=>{const t=new Date(a.ts).getTime(); return t>=st && t<en;});
+    if(c.length) called++; calls+=c.length;
+    if((DB.recordMeta[loan]||{}).ptpEnabled) ptp++; });
+  return {total:recs.length, called:called, uncalled:recs.length-called, calls:calls, ptp:ptp};
+}
+function _rdRenderChip(){
+  const el=document.getElementById('rd-chip'); if(!el) return;
+  const c=_rdCur(); el.textContent='Round '+c.n+(c.start?' · since '+_fbDate(new Date(c.start).toISOString().slice(0,10)):'');
+  const sb=document.getElementById('rd-start-lbl'); if(sb) sb.textContent='Start Round '+(c.n+1);
+  const cb=document.getElementById('rd-cancel-btn'); if(cb){ cb.style.display=c.n>1?'':'none'; const l=document.getElementById('rd-cancel-lbl'); if(l) l.textContent='Cancel Round '+c.n; }
+}
+// small 3-choice dialog: buttons=[{label,val,cls}] -> resolves with the chosen val (null if dismissed)
+function _rdAsk(title,msg,buttons){
+  return new Promise(res=>{
+    const ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const bx=document.createElement('div');
+    bx.style.cssText='background:#fff;color:#0f172a;border-radius:14px;max-width:440px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35);font-family:inherit';
+    bx.innerHTML='<div style="font-size:17px;font-weight:700;margin-bottom:8px"></div><div style="font-size:13.5px;line-height:1.5;color:#475569;white-space:pre-line;margin-bottom:18px"></div><div style="display:flex;flex-direction:column;gap:8px"></div>';
+    bx.children[0].textContent=title; bx.children[1].textContent=msg;
+    const done=v=>{ ov.remove(); res(v); };
+    buttons.forEach(b=>{ const bt=document.createElement('button'); bt.textContent=b.label;
+      bt.style.cssText='padding:10px 14px;border-radius:9px;border:1px solid '+(b.bd||'#cbd5e1')+';background:'+(b.bg||'#fff')+';color:'+(b.fg||'#0f172a')+';font-weight:700;font-size:13px;cursor:pointer;text-align:left';
+      bt.onclick=()=>done(b.val); bx.children[2].appendChild(bt); });
+    ov.onclick=e=>{ if(e.target===ov) done(null); };
+    ov.appendChild(bx); document.body.appendChild(ov);
+  });
+}
+async function cancelCurrentRound(){
+  if(_blockIfViewOnly()) return;
+  if(!_currentUser||_currentUser.role!=='admin'){ toast('Admin only','error'); return; }
+  const list=_rdList().map(r=>Object.assign({},r)); if(list.length<2){ toast('Round 1 cannot be cancelled','warning'); return; }
+  const cur=list[list.length-1], prev=list[list.length-2], st=cur.start||0;
+  let nCalls=0, nNotes=0;
+  Object.keys(DB.actions||{}).forEach(k=>(DB.actions[k]||[]).forEach(a=>{ if(new Date(a.ts).getTime()>=st) nCalls++; }));
+  Object.keys(DB.notes||{}).forEach(k=>(DB.notes[k]||[]).forEach(n=>{ if(new Date(n.ts).getTime()>=st) nNotes++; }));
+  const ch=await _rdAsk('Cancel Round '+cur.n+'?',
+    'Round '+cur.n+' me abhi tak '+nCalls+' call/action entries aur '+nNotes+' feedback notes hain.\n\nRound '+prev.n+' wapas chalu ho jayega. Round '+cur.n+' ka data ka kya karein?',
+    [{label:'Keep data — Round '+cur.n+' ka feedback & calls Round '+prev.n+' me merge ho jayenge',val:'keep',bg:'#f0fdf4',bd:'#15803d',fg:'#15803d'},
+     {label:'Delete data — Round '+cur.n+' ke saare calls & feedback permanently delete',val:'delete',bg:'#fef2f2',bd:'#dc2626',fg:'#b91c1c'},
+     {label:'Go back — kuch mat karo',val:null}]);
+  if(!ch) return;
+  if(ch==='delete'){
+    if(!confirm('Sure? Round '+cur.n+' ke '+nCalls+' calls aur '+nNotes+' notes permanently delete honge. Ye undo nahi hoga.')) return;
+    Object.keys(DB.actions).forEach(k=>{ DB.actions[k]=(DB.actions[k]||[]).filter(a=>new Date(a.ts).getTime()<st); if(!DB.actions[k].length) delete DB.actions[k]; });
+    Object.keys(DB.notes).forEach(k=>{ DB.notes[k]=(DB.notes[k]||[]).filter(n=>new Date(n.ts).getTime()<st); if(!DB.notes[k].length) delete DB.notes[k]; });
+  }
+  list.pop(); const lp=list[list.length-1]; lp.end=null; delete lp.summary;
+  DB.rounds=list.length>1?list:[];
+  if(list.length===1) DB.rounds=[{n:1,start:list[0].start||0,end:null}];
+  await _fbSaveMeta();
+  try{ addAuditLog('SETTINGS','Cancelled calling Round '+cur.n+' ('+(ch==='delete'?'data deleted':'data kept, merged into Round '+prev.n)+')',(_currentUser&&_currentUser.role)||'admin',{round:cur.n,mode:ch}); }catch(e){}
+  applyFilters(); _rdRenderChip();
+  toast('Round '+cur.n+' cancelled — back to Round '+prev.n+(ch==='delete'?' (data deleted)':' (data kept)'),'success');
+}
+async function startNewRound(){
+  if(_blockIfViewOnly()) return;
+  if(!_currentUser||_currentUser.role!=='admin'){ toast('Admin only','error'); return; }
+  const cur=_rdCur(), recs=getActiveRecords(), sm=_rdSummary(cur,recs);
+  if(!confirm('Do you want to start Round '+(cur.n+1)+'?\n\nRound '+cur.n+': '+sm.called+' of '+sm.total+' cases called ('+sm.uncalled+' left) and will be closed.\nAll cases will show as Uncalled again. Old feedback / remarks / PTP are NOT deleted.')) return;
+  const now=Date.now(), list=_rdList().map(r=>Object.assign({},r)), last=list[list.length-1];
+  last.end=now; last.summary=sm; list.push({n:last.n+1,start:now,end:null});
+  DB.rounds=list;
+  await _fbSaveMeta();
+  try{ addAuditLog('SETTINGS','Started calling Round '+(last.n+1)+' (Round '+last.n+': '+sm.called+'/'+sm.total+' called)',(_currentUser&&_currentUser.role)||'admin',{round:last.n+1}); }catch(e){}
+  applyFilters(); _rdRenderChip();
+  toast('Round '+(last.n+1)+' started — all cases are Uncalled again','success');
+}
+// ===================== IMPORTANT CASES ENGINE =====================
+// Rule-based, fully explainable: every point of a case's score comes with a visible reason.
+const _IMP_KW = [
+  {re:/will pay|pay kar|pay kr|payment|paying|arrange|promis|ready to|agree|confirm|send(ing)? (the )?money|paisa|jama|bharunga|bharega|de dunga|de dega|kal |tomorrow|parso|salary|aaj hi|today pay/i, pts:30, cls:'g', why:'Customer showed payment intent'},
+  {re:/call ?back|call later|callback|busy|baad me|baad mein|evening|shaam|try later|abhi nahi/i, pts:20, cls:'b', why:'Asked to call back'},
+  {re:/refus|not paying|no intention|nahi dunga|nahi dega|nhi dunga|dispute|legal|police|court|complain|threat|abuse|gali/i, pts:25, cls:'r', why:'Refusal / dispute — needs escalation'},
+  {re:/vehicle (found|spotted|seen|location)|location (found|mil)|gaadi (mil|dikh)|spotted|at (his|her) (home|house)|repo plan/i, pts:25, cls:'o', why:'Vehicle location lead'},
+  {re:/job|naukri|hospital|accident|death|expire|sick|bimar|lost work|business (loss|band)/i, pts:12, cls:'', why:'Genuine hardship mentioned — settle/PTP chance'}
+];
+function _impDaysFrom(d){ const t=new Date(String(d).length<=10?d+'T00:00:00':d); if(isNaN(t)) return null; const n=new Date(); n.setHours(0,0,0,0); return Math.round((t-n)/864e5); }
+function _impScore(r){
+  const loan=getLoan(r), meta=DB.recordMeta[loan]||{}, rs=_rdCur().start||0, why=[]; let sc=0;
+  const add=(p,t,c)=>{ sc+=p; why.push({t:t,c:c||''}); };
+  // skip: repossessed, not-active, or already collected in this round
+  if((DB.actions[loan]||[]).some(a=>a.type==='Vehicle Seized')) return {skip:'seized'};
+  if(meta.fileStatus==='Not Active') return {skip:'inactive'};
+  if(getActiveCollections().some(c=>c.loan===loan && new Date(c.date||c.ts).getTime()>=rs)) return {skip:'collected'};
+  // PTP
+  if(meta.ptpEnabled && meta.ptpDate){
+    const d=_impDaysFrom(meta.ptpDate);
+    if(d!==null){
+      if(d<0) add(45,'PTP broken '+(-d)+' day'+(d===-1?'':'s')+' ago — follow up now','r');
+      else if(d===0) add(60,'PTP due TODAY'+(meta.ptpAmount?' (Rs.'+meta.ptpAmount+')':''),'r');
+      else if(d===1) add(40,'PTP due tomorrow','o');
+      else if(d<=3) add(25,'PTP in '+d+' days','b');
+      else add(10,'PTP on '+_fbDate(meta.ptpDate),'b');
+    }
+  }
+  // feedback text — last 3 entries matter most (newer = heavier)
+  const fbs=_fbFeedback(loan), recent=fbs.slice(-3); const seen={};
+  recent.forEach((x,i)=>{ const w=(i===recent.length-1)?1:0.6;
+    _IMP_KW.forEach(k=>{ if(!seen[k.why] && k.re.test(x.text)){ seen[k.why]=1; add(Math.round(k.pts*w),k.why+(w<1?' (earlier)':''),k.cls); } }); });
+  // calling remark code (also covers imported MANBA remarks)
+  { const lastTxt=fbs.length?fbs[fbs.length-1].text:'', code=meta.callRemark||_fbCode(lastTxt);
+    if(code==='PTP' && !(meta.ptpEnabled&&meta.ptpDate) && !seen['Customer showed payment intent']) add(25,'Promised to pay (PTP) — no date fixed','g');
+    else if(code==='CB' && !seen['Asked to call back']) add(20,'Asked to call back','b'); }
+  // unreachable streak
+  let streak=0; for(let i=fbs.length-1;i>=0;i--){ const c=_fbCode(fbs[i].text); if(c==='RNR'||c==='NC'||c==='SWO') streak++; else break; }
+  if(streak>=3) add(15,'Unreachable '+streak+' times in a row — try alternate number / visit','o');
+  if(fbs.length && _fbCode(fbs[fbs.length-1].text)==='RWONG') add(10,'Wrong number — trace correct contact','o');
+  // exposure
+  const bc=getBounceCount(r)||0, tb=getTotalBounce(r)||0;
+  if(bc>=3) add(20,bc+' bounces','r'); else if(bc===2) add(8,'2 bounces','');
+  if(tb>=20000) add(18,'High overdue ₹'+Math.round(tb).toLocaleString('en-IN'),'r'); else if(tb>=10000) add(10,'Overdue ₹'+Math.round(tb).toLocaleString('en-IN'),''); else if(tb>=5000) add(5,'Overdue ₹'+Math.round(tb).toLocaleString('en-IN'),'');
+  if(DB.flags[loan]) add(20,'Starred / flagged','o');
+  // call recency
+  const calls=_rdCalls(loan).map(a=>new Date(a.ts).getTime()).sort((a,b)=>a-b);
+  const lastAll=calls.length?calls[calls.length-1]:0;
+  if(!calls.some(t=>t>=rs)) add(bc>=3?12:6,'Not called yet this round','');
+  else if(lastAll && (Date.now()-lastAll)>7*864e5) add(10,'Last call '+Math.floor((Date.now()-lastAll)/864e5)+' days ago','');
+  return {r:r,loan:loan,score:sc,why:why,last:fbs.length?fbs[fbs.length-1]:null,bc:bc,tb:tb};
+}
+let _impCache=[], _impTier='all', _impShow=100, _impSkipped={seized:0,inactive:0,collected:0};
+function _impCompute(){
+  const out=[]; _impSkipped={seized:0,inactive:0,collected:0};
+  getActiveRecords().forEach(r=>{ const x=_impScore(r); if(x && x.skip) _impSkipped[x.skip]++; else if(x) out.push(x); });
+  out.sort((a,b)=>b.score-a.score); _impCache=out; return out;
+}
+function _impTierOf(sc){ return sc>=60?'crit':sc>=35?'high':sc>=20?'med':'low'; }
+function impShowMore(){ _impShow+=100; renderImportant(); }
+function _impEsc(t){ return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function setImpTier(t){ _impTier=t; _impShow=100; renderImportant(); }
+function renderImportant(){
+  const list=document.getElementById('imp-list'); if(!list) return;
+  const all=_impCompute(), q=(document.getElementById('imp-search')?.value||'').trim().toLowerCase();
+  const cnt={crit:0,high:0,med:0,low:0}; all.forEach(x=>cnt[_impTierOf(x.score)]++);
+  const chip=(k,l,c)=>'<span class="imp-chip'+(_impTier===k?' on':'')+'" style="'+(c?'background:'+c+';color:#fff;border-color:'+c:'')+'" onclick="setImpTier(\''+k+'\')">'+l+'</span>';
+  document.getElementById('imp-chips').innerHTML=chip('all','All · '+all.length,'')+chip('crit','🔥 Critical · '+cnt.crit,'#dc2626')+chip('high','High · '+cnt.high,'#ea580c')+chip('med','Medium · '+cnt.med,'#2563eb')+chip('low','Low · '+cnt.low,'#64748b');
+  let rows=all.filter(x=>_impTier==='all'||_impTierOf(x.score)===_impTier);
+  if(q) rows=rows.filter(x=>(getCust(x.r)+' '+x.loan).toLowerCase().includes(q));
+  const tl={crit:'CRITICAL',high:'HIGH',med:'MEDIUM',low:'LOW'}, tc={crit:'#dc2626',high:'#ea580c',med:'#2563eb',low:'#64748b'};
+  if(!rows.length){ list.innerHTML='<div class="empty-state" style="padding:40px"><span class="material-icons-round mi">task_alt</span><p>No cases match this filter.</p></div>'; _impUpdateBadge(); return; }
+  list.innerHTML=rows.slice(0,_impShow).map((x,i)=>{ const t=_impTierOf(x.score), cu=getCust(x.r), mob=getMobile(x.r);
+    const lj=String(x.loan).replace(/'/g,"\\'");
+    return '<div class="imp-card t-'+t+'"><div class="imp-rank">'+(i+1)+'</div><div>'
+     +'<div class="imp-name">'+_impEsc(cu)+' <span style="font-weight:600;font-size:11.5px;color:#475569;border:1px solid #cbd5e1;border-radius:5px;padding:1px 6px;margin-left:6px">'+_impEsc(x.loan)+'</span></div>'
+     +'<div class="imp-meta"><span>📞 '+_impEsc(mob)+'</span>'+(typeof _contactActionsHTML==='function'?_contactActionsHTML(mob,'sm',cu,x.loan):'')+'<span>BKT '+x.bc+'</span><span>EMI ₹'+_impEsc(getEMI(x.r))+'</span><span>Overdue ₹'+Math.round(x.tb).toLocaleString('en-IN')+'</span></div>'
+     +'<div class="imp-why">'+(x.why.length?x.why.map(w=>'<span class="'+w.c+'">'+_impEsc(w.t)+'</span>').join(''):'<span>No signals yet — needs first call</span>')+'</div>'
+     +(x.last?'<div class="imp-fb"><b>Last feedback · '+_fbStamp(x.last.ts)+'</b><br>'+_impEsc(x.last.text.length>220?x.last.text.slice(0,220)+'…':x.last.text)+'</div>':'<div class="imp-fb" style="color:#94a3b8">No feedback recorded yet</div>')
+     +'</div><div class="imp-score"><span class="imp-tier" style="background:'+tc[t]+'">'+tl[t]+'</span><b>'+x.score+'</b><div style="font-size:11px;color:#64748b;margin-bottom:8px">priority score</div>'
+     +'<button class="top-btn accent" style="padding:6px 12px;font-size:12px" onclick="openDetail(\''+lj+'\')">Open case</button></div></div>'; }).join('')
+     +(rows.length>_impShow?'<div style="text-align:center;padding:10px"><button class="top-btn" onclick="impShowMore()">Show 100 more · showing '+_impShow+' of '+rows.length+'</button></div>':'')
+     +'<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:8px">Not listed: '+_impSkipped.collected+' collected this round · '+_impSkipped.seized+' repo/seized · '+_impSkipped.inactive+' marked Not Active</div>';
+  _impUpdateBadge();
+}
+let _impBadgeT=null;
+function _impUpdateBadge(){
+  clearTimeout(_impBadgeT);
+  _impBadgeT=setTimeout(()=>{ try{ const n=_impCompute().filter(x=>{const t=_impTierOf(x.score);return t==='crit'||t==='high';}).length; const b=document.getElementById('imp-nav-badge'); if(b){ b.textContent=n; b.style.display=n?'':'none'; } }catch(e){} },500);
+}
 // CALLING STATS (Called / Uncalled / BKT 2 called / BKT 3 called)
 function _csIsCalled(loan, period, todayStart, weekStart, now){
-  const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done'||a.type==='File Update');
+  const _rs=_rdCur().start||0;
+  const calls = _rdCalls(loan).filter(a=>new Date(a.ts).getTime()>=_rs);
   if(!calls.length) return false;
   if(period==='ever') return true;
   const from = period==='today' ? todayStart : weekStart;
@@ -7246,6 +7458,7 @@ function csRefresh(){
 }
 function _csRender(pool, period, todayStart, weekStart, now, activeFilter){
   _csState={pool:pool};
+  try{ _rdRenderChip(); _impUpdateBadge(); }catch(e){}
   let called=0, b2=0, b3=0, b2t=0, b3t=0;
   pool.forEach(r=>{
     const c = _csIsCalled(getLoan(r), period, todayStart, weekStart, now);
@@ -7379,7 +7592,7 @@ function applyFilters(){
       } else if(cat==='uncalled'){
         const period = rest[0];
         const calls = (DB.actions[loan]||[]).filter(a=>a.type==='Call Done'||a.type==='File Update');
-        if(period==='ever'){ if(calls.length) return false; }
+        if(period==='ever'){ const _rs=_rdCur().start||0; if(calls.some(a=>new Date(a.ts).getTime()>=_rs)) return false; }
         else {
           const from = period==='today' ? todayStart : weekStart;
           if(calls.some(a=>_inRange(a.ts, from, now))) return false;
@@ -7452,7 +7665,7 @@ function refreshRecordsKeepPage(){
 }
 function clearFilters(){
   ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat','f-filestat'].forEach(id=>{
-    const el=document.getElementById(id);if(el)el.value=(id==='f-callstat'?'uncalled':'');
+    const el=document.getElementById(id);if(el)el.value='';
   });
   const gs = document.getElementById('global-search');
   if(gs) gs.value='';
@@ -11778,6 +11991,7 @@ function showPage(name){
   if(name==='attendance') { if(typeof renderAttendancePage==='function') renderAttendancePage(); }
   if(name==='funding-panel') { if(typeof renderFundingPanel==='function') renderFundingPanel(); }
   if(name==='seizure-list') { if(typeof renderSeizureList==='function') renderSeizureList(); }
+  if(name==='important') { renderImportant(); }
   if(name==='receipt-cases') { if(typeof renderReceiptCases==='function') renderReceiptCases(); }
   if(name==='repo-vehicles') { if(typeof renderRepoVehicles==='function') renderRepoVehicles(); }
   if(name==='cash-ledger') { if(typeof renderCashLedger==='function') renderCashLedger(); }
@@ -11860,13 +12074,13 @@ async function exportFeedbackExcel(){
   const wb=XLSX.utils.book_new();
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(n=>{
     const list=groups[n].sort(loanCmp);
-    const cols = n===3 ? _FB_COLS_3 : _FB_COLS_2;
+    const cols = (n===3 ? _FB_COLS_3 : _FB_COLS_2).concat(['Round','Total Calls','Last Call Date','Called This Round']);
     const L=h=>XLSX.utils.encode_col(cols.indexOf(h));
     const aoa=[cols.slice()];
     list.forEach((r,i)=>{
       const loan=getLoan(r), meta=DB.recordMeta[loan]||{};
       const fbs=_fbFeedback(loan);
-      let feedback=fbs.map(x=>{ let t=_fbStamp(x.ts)+' '+x.text; return /\*\*\s*$/.test(t)?t:t+'**'; }).join(' ');
+      let feedback=fbs.map(x=>{ let t='[R'+_rdOf(x.ts)+'] '+_fbStamp(x.ts)+' '+x.text; return /\*\*\s*$/.test(t)?t:t+'**'; }).join(' ');
       const colls=getActiveCollections().filter(c=>c.loan===loan);
       const paid=colls.reduce((s,c)=>s+(parseFloat(c.amount)||0),0);
       const lastPaid=colls.map(c=>c.date||c.ts).filter(Boolean).sort().pop();
@@ -11879,6 +12093,7 @@ async function exportFeedbackExcel(){
       const v={
         'Sr No':i+1, LanNo:loan, CustmerName:getCust(r), EMIAmount:_fbNum(getEMI(r)), Bounce:getBounceCount(r)||'',
         EmiDate:_fbNum(_fbRaw(r,['EmiDate'])), Mobile:_fbNum(getMobile(r)),
+        Round:_rdCur().n, 'Total Calls':_rdCalls(loan).length, 'Last Call Date':(()=>{const c=_rdCalls(loan).map(a=>a.ts).sort().pop(); return c?_fbDate(new Date(c).toISOString().slice(0,10)):'';})(), 'Called This Round':_rdCalls(loan).some(a=>new Date(a.ts).getTime()>=(_rdCur().start||0))?'YES':'NO',
         'Calling Remark':remark, 'Calling Feedback':feedback, 'Amt Recievd':paid>0?paid:'', 'Paid Date':paid>0?_fbDate(lastPaid):'',
         'PTP DATE':ptpOn?_fbDate(meta.ptpDate):'', Status:status, Vehicle_No:getVehicle(r),
         MODEL:_fbRaw(r,['MODEL'])||prod, INSTALLMENT:_fbRaw(r,['INSTALLMENT']), MonthYear:getBounceMonths(r),
@@ -11921,6 +12136,30 @@ async function exportFeedbackExcel(){
     ws['!freeze']={xSplit:0,ySplit:1,topLeftCell:'A2',activePane:'bottomLeft',state:'frozen'};
     XLSX.utils.book_append_sheet(wb,ws,n?('BKT '+n):'BKT NA');
   });
+  // ---- Feedback Log: one row per call / note, with round + who did it ----
+  {
+    const hdr=['Loan No','Customer','Bounce','Round','Date & Time','Type','Feedback / Remark','By'];
+    const rows=[hdr], mk=[];
+    recs.forEach(r=>{ const loan=getLoan(r);
+      (DB.notes[loan]||[]).forEach(x=>{ if(x&&x.text) mk.push([x.ts,loan,r,'Note',String(x.text).trim(),x.user]); });
+      (DB.actions[loan]||[]).forEach(a=>mk.push([a.ts,loan,r,a.type,(a.remark&&a.remark!=='Quick-dial')?a.remark:'',a.user])); });
+    mk.sort((a,b)=>String(a[1]).localeCompare(String(b[1]),undefined,{numeric:true})||(new Date(a[0])-new Date(b[0])));
+    mk.forEach(m=>rows.push([m[1],getCust(m[2]),getBounceCount(m[2])||'','R'+_rdOf(m[0]),_fbStamp(m[0]),m[3],m[4],m[5]||'']));
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[12,32,8,8,20,14,70,12].map(w=>({wch:w}));
+    ws['!views']=[{state:'frozen',ySplit:1,xSplit:0,topLeftCell:'A2'}]; ws['!autofilter']={ref:'A1:H'+rows.length};
+    hdr.forEach((h,C)=>{ const c=ws[XLSX.utils.encode_cell({r:0,c:C})]; if(c) c.s={font:{bold:true},fill:{patternType:'solid',fgColor:{rgb:'9DC3E6'}},border}; });
+    XLSX.utils.book_append_sheet(wb,ws,'Feedback Log');
+  }
+  // ---- Round Summary ----
+  {
+    const rows=[['Round','Start','End','Total Cases','Called','Uncalled','Total Calls','PTP Cases']];
+    _rdList().forEach(r=>{ const sm=r.summary||_rdSummary(r,recs);
+      rows.push(['Round '+r.n, r.start?_fbDate(new Date(r.start).toISOString().slice(0,10)):'Beginning', r.end?_fbDate(new Date(r.end).toISOString().slice(0,10)):'Running', sm.total, sm.called, sm.uncalled, sm.calls, sm.ptp]); });
+    const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[10,14,14,12,10,10,12,10].map(w=>({wch:w}));
+    rows[0].forEach((h,C)=>{ const c=ws[XLSX.utils.encode_cell({r:0,c:C})]; if(c) c.s={font:{bold:true},fill:{patternType:'solid',fgColor:{rgb:'9DC3E6'}},border}; });
+    XLSX.utils.book_append_sheet(wb,ws,'Round Summary');
+  }
   const d=new Date(), pad=x=>String(x).padStart(2,'0');
   const name='MANBA_FEEDBACK_'+pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx';
   XLSX.writeFile(wb,name);
@@ -12324,12 +12563,13 @@ function _blockIfViewOnly(){
 /* ===================== STAFF PERMISSION LOCK =====================
    Staff can:  view data, call / WhatsApp, quick-log a call, use "Update Case",
                and edit the timeline entries that Update Case creates (pencil icon).
+   Staff can also: download the Feedback Excel (exportFeedbackExcel).
    Staff can NOT: add, edit, delete, import, export, back up, change settings,
                or open the Data / Funding / Receipt / Excel Report pages.
    To give Staff a feature back, delete its name from the lists below. */
 const STAFF_HIDE_FN = [
   // case / record changes
-  'openAddCaseModal','saveAddCase','importFeedbackExcel','exportFeedbackExcel','exportData',
+  'openAddCaseModal','saveAddCase','importFeedbackExcel','exportData','startNewRound','cancelCurrentRound',
   'setStatus','savePTPData','addNote','openFUModal','saveFU','markFUDone','saveSettlement',
   'openFundingModal','saveFunding','deleteFunding','editFunding',
   'deletePayment','openEditPayment','saveEditPayment','deleteRecentCollection','saveCollection',
