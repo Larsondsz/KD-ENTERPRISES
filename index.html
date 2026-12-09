@@ -3250,7 +3250,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <span class="material-icons-round mi">auto_fix_high</span>Import Feedback
       </button>
       <input type="file" id="fb-import-file" accept=".xlsx,.xls,.xlsm,.csv" style="display:none" onchange="importFeedbackExcel(this.files[0]);this.value=''">
-      <button class="top-btn" onclick="exportFeedbackExcel()" title="Download all cases with calling feedback till today (BKT 2 / BKT 3 Excel)">
+      <button class="top-btn" onclick="exportFeedbackExcel()" title="Download cases with calling feedback till a date you choose (BKT 2 / BKT 3 Excel)">
         <span class="material-icons-round mi">fact_check</span>Feedback Excel
       </button>
       <button class="top-btn accent" onclick="openAddCaseModal()" title="Add an extra case manually after allocation — the total case count increases">
@@ -3270,11 +3270,17 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
   <div class="call-stats-wrap">
     <div class="call-stats-head">
       <span class="material-icons-round" style="font-size:16px">call</span><b style="color:var(--text2)">Calling progress</b>
-      <select id="cs-period" onchange="applyFilters()">
+      <select id="cs-period" onchange="csPeriodChanged()">
         <option value="ever">This round</option>
         <option value="today">Today</option>
+        <option value="yesterday">Yesterday</option>
         <option value="week">Last 7 days</option>
+        <option value="date">Pick a date…</option>
       </select>
+      <button type="button" class="top-btn" onclick="csStepDay(-1)" title="Previous day" style="padding:5px 8px;font-size:12px"><span class="material-icons-round mi" style="font-size:18px">chevron_left</span></button>
+      <button type="button" id="cs-next-btn" class="top-btn" onclick="csStepDay(1)" title="Next day" style="padding:5px 8px;font-size:12px"><span class="material-icons-round mi" style="font-size:18px">chevron_right</span></button>
+      <input type="date" id="cs-date" onchange="applyFilters()" style="display:none;padding:5px 8px;font-size:12px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:var(--card,#fff);color:inherit" title="Show calling done on this date">
+      <span id="cs-daysum" style="font-size:12px;font-weight:600;color:var(--text2)"></span>
       <span id="rd-chip" style="font-weight:700;font-size:12px;padding:3px 10px;border-radius:99px;background:#dcfce7;color:#15803d">Round 1</span>
       <button type="button" class="top-btn" onclick="startNewRound()" title="Close this calling round and start the next one — all cases become Uncalled again, nothing is deleted" style="padding:5px 12px;font-size:12px"><span class="material-icons-round mi">replay</span><span id="rd-start-lbl">Start Round 2</span></button>
       <button type="button" id="rd-cancel-btn" class="top-btn" onclick="cancelCurrentRound()" title="Undo the current round — you choose to keep or delete its data" style="padding:5px 12px;font-size:12px;display:none;color:#b91c1c;border-color:#fca5a5"><span class="material-icons-round mi">undo</span><span id="rd-cancel-lbl">Cancel Round</span></button>
@@ -7434,13 +7440,71 @@ function _impUpdateBadge(){
   _impBadgeT=setTimeout(()=>{ try{ const n=_impCompute().filter(x=>_impTierOf(x.score)!=='med').length; const b=document.getElementById('imp-nav-badge'); if(b){ b.textContent=n; b.style.display=n?'':'none'; } }catch(e){} },500);
 }
 // CALLING STATS (Called / Uncalled / BKT 2 called / BKT 3 called)
+function _csDayKey(ts){ const d=new Date(ts); if(isNaN(d)) return ''; return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function csPeriodChanged(){
+  const per=document.getElementById('cs-period')?.value||'ever', di=document.getElementById('cs-date');
+  if(di){
+    di.style.display = per==='date' ? '' : 'none';
+    di.max=_csDayKey(new Date());
+    if(per==='date' && !di.value) di.value=_csDayKey(new Date());
+  }
+  applyFilters();
+}
+function csStepDay(delta){
+  const per=document.getElementById('cs-period'), di=document.getElementById('cs-date'); if(!per||!di) return;
+  let base;
+  if(per.value==='date' && di.value){ const a=di.value.split('-'); base=new Date(+a[0],+a[1]-1,+a[2]); }
+  else { base=new Date(); base.setHours(0,0,0,0); if(per.value==='yesterday') base.setDate(base.getDate()-1); }
+  base.setDate(base.getDate()+delta);
+  const today=new Date(); today.setHours(0,0,0,0);
+  if(base>today) base=today;
+  per.value='date'; di.max=_csDayKey(today); di.value=_csDayKey(base); di.style.display='';
+  applyFilters();
+}
+function _csFillStaff(){
+  const sel=document.getElementById('cs-staff'); if(!sel) return;
+  const names={};
+  Object.keys(DB.actions||{}).forEach(l=>_rdCalls(l).forEach(a=>{ const u=String(a.user||'').trim(); if(u) names[u]=1; }));
+  const list=Object.keys(names).sort((a,b)=>a.localeCompare(b));
+  const key=list.join('|');
+  if(sel.dataset.k===key) return;
+  const cur=sel.value; sel.dataset.k=key;
+  sel.innerHTML='<option value="">All staff</option>'+list.map(u=>'<option value="'+u.replace(/"/g,'&quot;')+'">'+u.replace(/</g,'&lt;')+'</option>').join('');
+  sel.value=list.includes(cur)?cur:'';
+}
 function _csIsCalled(loan, period, todayStart, weekStart, now){
   const _rs=_rdCur().start||0;
-  const calls = _rdCalls(loan).filter(a=>new Date(a.ts).getTime()>=_rs);
+  const staff=document.getElementById('cs-staff')?.value||'';
+  let calls=_rdCalls(loan);
+  if(staff) calls=calls.filter(a=>String(a.user||'').trim()===staff);
+  if(period==='date'){
+    const dv=document.getElementById('cs-date')?.value||'';
+    if(!dv) return false;
+    return calls.some(a=>_csDayKey(a.ts)===dv);   // any date, not limited to the current round
+  }
+  if(period==='yesterday'){
+    const yk=_csDayKey(new Date(Date.now()-864e5));
+    return calls.some(a=>_csDayKey(a.ts)===yk);
+  }
+  calls = calls.filter(a=>new Date(a.ts).getTime()>=_rs);
   if(!calls.length) return false;
   if(period==='ever') return true;
   const from = period==='today' ? todayStart : weekStart;
   return calls.some(a=>{ const d=new Date(a.ts); return d>=from && d<=now; });
+}
+// Per-staff call count for the chosen single day (shown beside the picker)
+function _csDaySummary(period){
+  const el=document.getElementById('cs-daysum'); if(!el) return;
+  if(period!=='date' && period!=='today' && period!=='yesterday'){ el.textContent=''; return; }
+  const key = period==='date' ? (document.getElementById('cs-date')?.value||'') : _csDayKey(period==='today'?new Date():new Date(Date.now()-864e5));
+  if(!key){ el.textContent=''; return; }
+  const per={}, loans={}; let tot=0;
+  Object.keys(DB.actions||{}).forEach(l=>_rdCalls(l).forEach(a=>{
+    if(_csDayKey(a.ts)!==key) return;
+    const u=String(a.user||'—').trim()||'—'; per[u]=(per[u]||0)+1; tot++; loans[l]=1;
+  }));
+  const parts=Object.keys(per).sort((a,b)=>per[b]-per[a]).map(u=>u+': '+per[u]);
+  el.textContent = tot ? ('· '+tot+' call'+(tot>1?'s':'')+' on '+Object.keys(loans).length+' cases ('+parts.join(', ')+')') : '· No calls recorded on this date';
 }
 let _csState=null;
 function csRefresh(){
@@ -7452,6 +7516,7 @@ function csRefresh(){
 function _csRender(pool, period, todayStart, weekStart, now, activeFilter){
   _csState={pool:pool};
   try{ _rdRenderChip(); _impUpdateBadge(); }catch(e){}
+  try{ _csFillStaff(); _csDaySummary(period); }catch(e){}
   let called=0, b2=0, b3=0, b2t=0, b3t=0;
   pool.forEach(r=>{
     const c = _csIsCalled(getLoan(r), period, todayStart, weekStart, now);
@@ -12055,10 +12120,36 @@ function _fbFeedback(loan){
   items.sort((a,b)=>new Date(a.ts)-new Date(b.ts));
   return items;
 }
-async function exportFeedbackExcel(){
+function exportFeedbackExcel(){
+  const old=document.getElementById('fbx-dlg'); if(old) old.remove();
+  const t=new Date(), today=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  const w=document.createElement('div'); w.id='fbx-dlg';
+  w.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99999;display:flex;align-items:center;justify-content:center';
+  const inp='padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;width:100%;box-sizing:border-box';
+  w.innerHTML='<div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px 22px;width:340px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+   +'<div style="font-weight:800;font-size:16px;margin-bottom:4px">Download Feedback Excel</div>'
+   +'<div style="font-size:12px;color:#64748b;margin-bottom:14px">Feedback, calls and payments are included only up to the date you choose.</div>'
+   +'<label style="font-size:12px;font-weight:700">Till date</label><input type="date" id="fbx-till" value="'+today+'" max="'+today+'" style="'+inp+';margin:4px 0 12px">'
+   +'<label style="font-size:12px;font-weight:700">From date <span style="font-weight:500;color:#64748b">(optional — blank = from the beginning)</span></label><input type="date" id="fbx-from" max="'+today+'" style="'+inp+';margin:4px 0 16px">'
+   +'<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="top-btn" id="fbx-cancel">Cancel</button><button type="button" class="top-btn accent" id="fbx-go">Download</button></div></div>';
+  document.body.appendChild(w);
+  w.addEventListener('click',e=>{ if(e.target===w) w.remove(); });
+  document.getElementById('fbx-cancel').onclick=()=>w.remove();
+  document.getElementById('fbx-go').onclick=()=>{
+    const till=document.getElementById('fbx-till').value, from=document.getElementById('fbx-from').value;
+    if(!till){ toast('Choose a till date','warning'); return; }
+    if(from && from>till){ toast('From date is after the till date','warning'); return; }
+    w.remove(); _exportFeedbackExcelRun({till:till, from:from});
+  };
+}
+async function _exportFeedbackExcelRun(opts){
   if(typeof XLSX==='undefined'){ toast('Excel library not loaded — check internet connection','error'); return; }
   await _fpLoadStyledXLSX();
   const recs=getActiveRecords().slice();
+  const _till=(opts&&opts.till)?new Date(opts.till+'T23:59:59.999').getTime():Infinity;
+  const _from=(opts&&opts.from)?new Date(opts.from+'T00:00:00').getTime():0;
+  const _inR=o=>{ const t=new Date(o.ts).getTime(); return t>=_from && t<=_till; };
+  const _calls=l=>_rdCalls(l).filter(_inR);
   if(!recs.length){ toast('No cases to export','warning'); return; }
   const groups={};
   recs.forEach(r=>{ const n=getBounceCount(r)||0; (groups[n]=groups[n]||[]).push(r); });
@@ -12072,9 +12163,9 @@ async function exportFeedbackExcel(){
     const aoa=[cols.slice()];
     list.forEach((r,i)=>{
       const loan=getLoan(r), meta=DB.recordMeta[loan]||{};
-      const fbs=_fbFeedback(loan);
+      const fbs=_fbFeedback(loan).filter(_inR);
       let feedback=fbs.map(x=>{ let t='[R'+_rdOf(x.ts)+'] '+_fbStamp(x.ts)+' '+x.text; return /\*\*\s*$/.test(t)?t:t+'**'; }).join(' ');
-      const colls=getActiveCollections().filter(c=>c.loan===loan);
+      const colls=getActiveCollections().filter(c=>c.loan===loan && _inR({ts:c.date||c.ts}));
       const paid=colls.reduce((s,c)=>s+(parseFloat(c.amount)||0),0);
       const lastPaid=colls.map(c=>c.date||c.ts).filter(Boolean).sort().pop();
       const ptpOn=!!meta.ptpEnabled;
@@ -12086,7 +12177,7 @@ async function exportFeedbackExcel(){
       const v={
         'Sr No':i+1, LanNo:loan, CustmerName:getCust(r), EMIAmount:_fbNum(getEMI(r)), Bounce:getBounceCount(r)||'',
         EmiDate:_fbNum(_fbRaw(r,['EmiDate'])), Mobile:_fbNum(getMobile(r)),
-        Round:_rdCur().n, 'Total Calls':_rdCalls(loan).length, 'Last Call Date':(()=>{const c=_rdCalls(loan).map(a=>a.ts).sort().pop(); return c?_fbDate(new Date(c).toISOString().slice(0,10)):'';})(), 'Called This Round':_rdCalls(loan).some(a=>new Date(a.ts).getTime()>=(_rdCur().start||0))?'YES':'NO',
+        Round:_rdCur().n, 'Total Calls':_calls(loan).length, 'Last Call Date':(()=>{const c=_calls(loan).map(a=>a.ts).sort().pop(); return c?_fbDate(new Date(c).toISOString().slice(0,10)):'';})(), 'Called This Round':_calls(loan).some(a=>new Date(a.ts).getTime()>=(_rdCur().start||0))?'YES':'NO',
         'Calling Remark':remark, 'Calling Feedback':feedback, 'Amt Recievd':paid>0?paid:'', 'Paid Date':paid>0?_fbDate(lastPaid):'',
         'PTP DATE':ptpOn?_fbDate(meta.ptpDate):'', Status:status, Vehicle_No:getVehicle(r),
         MODEL:_fbRaw(r,['MODEL'])||prod, INSTALLMENT:_fbRaw(r,['INSTALLMENT']), MonthYear:getBounceMonths(r),
@@ -12137,7 +12228,7 @@ async function exportFeedbackExcel(){
       (DB.notes[loan]||[]).forEach(x=>{ if(x&&x.text) mk.push([x.ts,loan,r,'Note',String(x.text).trim(),x.user]); });
       (DB.actions[loan]||[]).forEach(a=>mk.push([a.ts,loan,r,a.type,(a.remark&&a.remark!=='Quick-dial')?a.remark:'',a.user])); });
     mk.sort((a,b)=>String(a[1]).localeCompare(String(b[1]),undefined,{numeric:true})||(new Date(a[0])-new Date(b[0])));
-    mk.forEach(m=>rows.push([m[1],getCust(m[2]),getBounceCount(m[2])||'','R'+_rdOf(m[0]),_fbStamp(m[0]),m[3],m[4],m[5]||'']));
+    mk.filter(m=>_inR({ts:m[0]})).forEach(m=>rows.push([m[1],getCust(m[2]),getBounceCount(m[2])||'','R'+_rdOf(m[0]),_fbStamp(m[0]),m[3],m[4],m[5]||'']));
     const ws=XLSX.utils.aoa_to_sheet(rows);
     ws['!cols']=[12,32,8,8,20,14,70,12].map(w=>({wch:w}));
     ws['!views']=[{state:'frozen',ySplit:1,xSplit:0,topLeftCell:'A2'}]; ws['!autofilter']={ref:'A1:H'+rows.length};
@@ -12154,9 +12245,9 @@ async function exportFeedbackExcel(){
     XLSX.utils.book_append_sheet(wb,ws,'Round Summary');
   }
   const d=new Date(), pad=x=>String(x).padStart(2,'0');
-  const name='MANBA_FEEDBACK_'+pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx';
+  const name='MANBA_FEEDBACK_'+pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear()+((opts&&opts.till)?('_till_'+opts.till):'')+'.xlsx';
   XLSX.writeFile(wb,name);
-  toast('Feedback Excel downloaded — '+recs.length+' cases','success');
+  toast('Feedback Excel downloaded — '+recs.length+' cases'+((opts&&opts.till)?' (till '+_fbDate(opts.till)+')':''),'success');
 }
 
 
