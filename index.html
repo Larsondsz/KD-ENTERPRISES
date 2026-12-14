@@ -3285,7 +3285,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span id="rd-chip" style="font-weight:700;font-size:12px;padding:3px 10px;border-radius:99px;background:#dcfce7;color:#15803d">Round 1</span>
       <button type="button" class="top-btn" onclick="startNewRound()" title="Close this calling round and start the next one — all cases become Uncalled again, nothing is deleted" style="padding:5px 12px;font-size:12px"><span class="material-icons-round mi">replay</span><span id="rd-start-lbl">Start Round 2</span></button>
       <button type="button" id="rd-cancel-btn" class="top-btn" onclick="cancelCurrentRound()" title="Undo the current round — you choose to keep or delete its data" style="padding:5px 12px;font-size:12px;display:none;color:#b91c1c;border-color:#fca5a5"><span class="material-icons-round mi">undo</span><span id="rd-cancel-lbl">Cancel Round</span></button>
-      <span>(follows the filters below; click a card to filter)</span>
+      <span class="cs-hint">(follows the filters below; click a card to filter)</span>
       <button type="button" id="acc-refresh-btn" class="top-btn" onclick="accRefresh(this)" title="Refresh the list and calling counts" style="margin-left:auto;padding:5px 12px;font-size:12px"><span class="material-icons-round mi" style="font-size:16px">refresh</span>Refresh</button>
     </div>
     <div class="call-stats" id="call-stats">
@@ -3312,6 +3312,9 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <option value="">All Calls</option>
         <option value="called">📞 Called</option>
         <option value="uncalled" selected>📵 Uncalled</option>
+      </select>
+      <select class="filter-select" id="f-remark" onchange="accRemarkPicked()" title="Filter by Calling Remark code (NC, PTP, REPO...)">
+        <option value="">All Remarks</option>
       </select>
       <select class="filter-select" id="f-filestat" onchange="applyFilters()" title="Filter by case status set in Update Case">
         <option value="">All Cases</option>
@@ -7578,6 +7581,37 @@ function csQuick(mode, bkt){
   }
   applyFilters();
 }
+// ---- Calling Remark code filter helpers ----
+// A case's code = the code saved in Update Case; falls back to the latest code in its history.
+function _accRemarkCode(loan){
+  const m = (DB.recordMeta && DB.recordMeta[loan]) || {};
+  if(m.callRemark) return String(m.callRemark).trim().toUpperCase();
+  let best = null;
+  ((DB.actions && DB.actions[loan]) || []).forEach(a=>{
+    if(a.remarkCode && (!best || new Date(a.ts) > new Date(best.ts))) best = a;
+  });
+  return best ? String(best.remarkCode).trim().toUpperCase() : '';
+}
+// Keep the dropdown in sync with the code list (default + any codes you add later)
+function _accRemarkSync(){
+  const el = document.getElementById('f-remark'); if(!el) return;
+  const codes = (typeof _rcList==='function') ? _rcList() : [];
+  const sig = codes.join('|');
+  if(el.dataset.sig === sig) return;
+  const cur = el.value;
+  el.innerHTML = '<option value="">All Remarks</option>' +
+    codes.map(c=>'<option value="'+c+'">'+c+'</option>').join('') +
+    '<option value="__none__">No Remark Yet</option>';
+  el.value = codes.includes(cur) || cur==='__none__' ? cur : '';
+  el.dataset.sig = sig;
+}
+// Picking a code looks across ALL cases: switch "Uncalled" to "All Calls" (coded cases are called by definition)
+function accRemarkPicked(){
+  const rc = document.getElementById('f-remark');
+  const cs = document.getElementById('f-callstat');
+  if(rc && rc.value && rc.value!=='__none__' && cs && cs.value==='uncalled') cs.value = '';
+  applyFilters();
+}
 // RECORDS
 function applyFilters(){
   const fBucket = document.getElementById('f-bucket')?.value||'';
@@ -7592,6 +7626,8 @@ function applyFilters(){
   const fPTP = document.getElementById('f-ptp')?.value||'';
   const fCallStat = document.getElementById('f-callstat')?.value||'';
   const fFileStat = document.getElementById('f-filestat')?.value||'';
+  try{ _accRemarkSync(); }catch(e){}
+  const fRemark = document.getElementById('f-remark')?.value||'';
   const csPeriod = document.getElementById('cs-period')?.value||'ever';
   const _statPool = [];
   const q = (document.getElementById('global-search')?.value||'').toLowerCase().trim();
@@ -7688,6 +7724,11 @@ function applyFilters(){
       const _fs = (DB.recordMeta[getLoan(r)]||{}).fileStatus||'';
       if(fFileStat==='none' ? !!_fs : _fs!==fFileStat) return false;
     }
+    // Calling Remark code filter (NC / RNR / PTP / REPO ...)
+    if(fRemark){
+      const _rc = _accRemarkCode(getLoan(r));
+      if(fRemark==='__none__' ? !!_rc : _rc!==fRemark) return false;
+    }
     // Flag filter
     if(_showFlaggedOnly && !DB.flags[getLoan(r)]) return false;
     // Calling status (quick filter + stats pool: stats follow every other filter)
@@ -7744,7 +7785,7 @@ function refreshRecordsKeepPage(){
   }
 }
 function clearFilters(){
-  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat','f-filestat'].forEach(id=>{
+  ['f-bucket','f-zone','f-area','f-agency','f-mfr','f-status','f-alloc','f-activity','f-contact','f-ptp','f-callstat','f-filestat','f-remark'].forEach(id=>{
     const el=document.getElementById(id);if(el)el.value='';
   });
   const gs = document.getElementById('global-search');
@@ -19189,6 +19230,46 @@ body:not(.kd-mobile) #m-scrim,body:not(.kd-mobile) #m-drawer-extra{display:none!
   .tabs,.archive-tabs,[class*="arch-tab"],[class*="page-tabs"]{overflow-x:auto;flex-wrap:nowrap!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .tabs::-webkit-scrollbar,.archive-tabs::-webkit-scrollbar{display:none}
   ::-webkit-scrollbar{width:4px;height:4px}
+
+  /* ===== ACCOUNTS + shared rows (phone): no letter-by-letter wrapping, tidy grids ===== */
+  .call-stats-head,.exp-filter-bar,.note-input-row,.modal-actions,.confirm-actions,.hub-btn-row,.face-modal-actions,
+  .sal-card-top2,.batch-header,.report-finance-header,.ws-card-top,.exp-month-header,.fp-month-header{flex-wrap:wrap}
+  .page .top-btn,.page .filter-btn,.page .flag-filter-btn,.page button,.page select,.page label,.call-stats-head *{overflow-wrap:normal;word-break:normal}
+
+  /* header buttons: neat 2 x 2 */
+  #page-records .page-header>div:last-child{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;width:100%}
+  #page-records .page-header>div:last-child>.top-btn,#page-records .page-header .dropdown,#page-records .page-header .dropdown .top-btn{width:100%;min-width:0;white-space:nowrap;justify-content:center;font-size:12.5px;padding:8px 4px;gap:4px;margin:0}
+  #page-records .page-header .dropdown{display:block;margin:0}
+
+  /* Calling progress: title + refresh, period + arrows, round chip + start */
+  #page-records .call-stats-head{display:grid;grid-template-columns:1fr 1fr 44px 44px;gap:8px;align-items:center;margin-bottom:10px}
+  #page-records .call-stats-head>.material-icons-round{display:none}
+  #page-records .call-stats-head>b{grid-column:1/3;grid-row:1;font-size:14px;white-space:nowrap}
+  #page-records .call-stats-head #acc-refresh-btn{grid-column:3/5;grid-row:1;margin-left:0!important;width:100%;justify-content:center;padding:6px 4px!important}
+  #page-records .call-stats-head #cs-period{grid-column:1/3;grid-row:2;width:100%;min-width:0}
+  #page-records .call-stats-head button[onclick^="csStepDay"]{grid-row:2;width:100%;min-width:0;padding:0!important;justify-content:center}
+  #page-records .call-stats-head button[onclick="csStepDay(-1)"]{grid-column:3}
+  #page-records .call-stats-head #cs-next-btn{grid-column:4}
+  #page-records .call-stats-head #cs-date{grid-column:1/-1;width:100%}
+  #page-records .call-stats-head #cs-daysum{grid-column:1/-1}
+  #page-records .call-stats-head #cs-daysum:empty{display:none}
+  #page-records .call-stats-head #rd-chip{grid-column:1;text-align:center;white-space:nowrap}
+  #page-records .call-stats-head button[onclick="startNewRound()"]{grid-column:2/5;width:100%;justify-content:center;white-space:nowrap}
+  #page-records .call-stats-head #rd-cancel-btn{grid-column:1/-1;width:100%;justify-content:center}
+  #page-records .call-stats-head .cs-hint{display:none}
+
+  /* 4 summary cards: compact 2 x 2 */
+  #page-records .call-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  #page-records .cs-card{padding:10px 12px;min-width:0}
+  #page-records .cs-label{font-size:10px;letter-spacing:.04em}
+  #page-records .cs-val{font-size:22px}
+  #page-records .cs-sub{font-size:10.5px}
+
+  /* filters: tidy 2-column grid (Bucket/Zone, Area/Status, Calls/Remark, Cases/More, Flagged/Clear) */
+  #page-records .acc-filter-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+  #page-records .acc-filter-row>select,#page-records .acc-filter-row>button{width:100%!important;min-width:0!important;max-width:100%;flex:none!important;justify-content:center;text-overflow:ellipsis}
+  #page-records .acc-filter-row>button{white-space:nowrap}
+  #page-records .acc-filter-row .record-count{grid-column:1/-1;text-align:center;width:100%}
 }
 
 @media (max-width:380px){
