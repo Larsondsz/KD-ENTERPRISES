@@ -22089,5 +22089,81 @@ function szExport(){
   if(document.readyState==='complete') init(); else window.addEventListener('load',init);
 })();
 </script>
+<style id="kd-refine">
+/* ===== REFINE (phone layout only): lighter weights, softer ink ===== */
+body.kd-mobile{--text:#0f172a;--text2:#1e293b;--text3:#475569;--r:10px}
+body.kd-mobile td,body.kd-mobile label,body.kd-mobile .nav-item,body.kd-mobile input,body.kd-mobile select,body.kd-mobile textarea{font-weight:500}
+body.kd-mobile button,body.kd-mobile .top-btn,body.kd-mobile .filter-btn{font-weight:600}
+body.kd-mobile th{font-weight:600!important;font-size:10px;letter-spacing:.6px}
+body.kd-mobile .top-btn{letter-spacing:.2px;text-transform:none}
+body.kd-mobile .page-sub{font-weight:400!important}
+body.kd-mobile .nav-item.active{font-weight:600}
+body.kd-mobile .status-badge{font-size:10px;padding:2px 7px}
+
+/* ===== REFINE: phone density ===== */
+body.kd-mobile{--m-top:48px;--m-bot:54px}
+body.kd-mobile #main,body.kd-mobile #main.expanded{padding-top:10px!important}
+body.kd-mobile #topbar{gap:5px!important}
+body.kd-mobile #topbar .logo .emblem{width:28px;height:28px}
+body.kd-mobile #topbar .top-btn,body.kd-mobile #topbar #user-badge,body.kd-mobile #m-menu-btn{width:34px!important;height:34px!important;border-radius:9px}
+body.kd-mobile #m-menu-btn .material-icons-round{font-size:20px}
+body.kd-mobile input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+body.kd-mobile select,body.kd-mobile textarea{font-size:14px!important;min-height:38px!important;padding-top:6px;padding-bottom:6px}
+body.kd-mobile textarea{min-height:68px!important}
+body.kd-mobile .top-btn,body.kd-mobile .filter-btn,body.kd-mobile button.filter-select,
+body.kd-mobile .pagination button,body.kd-mobile .pg-btn{min-height:36px!important;font-size:12.5px}
+body.kd-mobile #sidebar .nav-item{padding:9px 16px!important;font-size:13.5px!important;min-height:40px!important}
+body.kd-mobile #sidebar .nav-item .mi{font-size:19px;min-width:19px}
+body.kd-mobile #sidebar .nav-section{font-size:10px;padding:10px 16px 4px!important}
+body.kd-mobile #m-bottom-nav button{font-size:9.5px;padding:4px 2px;gap:1px}
+body.kd-mobile #m-bottom-nav button .material-icons-round{font-size:21px}
+body.kd-mobile .page-header{gap:8px!important;margin-bottom:10px!important}
+body.kd-mobile .page-title{font-size:17px!important}
+body.kd-mobile .page-sub{font-size:11.5px!important}
+body.kd-mobile .stat-card{padding:11px 34px 10px 12px!important}
+body.kd-mobile .stat-card .value{font-size:17px!important}
+body.kd-mobile .stat-card .label{font-size:9.5px!important}
+body.kd-mobile .stat-card .sub{font-size:10.5px!important}
+body.kd-mobile .stat-card .icon{width:24px!important;height:24px!important;font-size:14px!important}
+body.kd-mobile .chart-card{padding:11px!important}
+body.kd-mobile .acc-filter-toolbar{padding:8px!important}
+body.kd-mobile #page-records .acc-filter-row{gap:6px!important}
+body.kd-mobile #page-records .call-stats{gap:6px}
+body.kd-mobile #page-records .cs-card{padding:8px 10px}
+body.kd-mobile #page-records .cs-val{font-size:18px}
+body.kd-mobile #page-records .cs-label{font-size:9.5px}
+body.kd-mobile #page-records .cs-sub{font-size:10px}
+body.kd-mobile #page-records .page-header>div:last-child>.top-btn,
+body.kd-mobile #page-records .page-header .dropdown .top-btn{font-size:12px;padding:6px 4px}
+body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{padding:9px 11px!important;margin:0 0 8px!important;gap:6px 10px;border-radius:10px}
+body.kd-mobile table.m-card td,body.kd-mobile table.m-card th,body.kd-mobile #records-table tbody tr td{font-size:12.5px;line-height:1.3}
+body.kd-mobile table.m-card td::before{font-size:9px;letter-spacing:.6px;margin-bottom:1px;font-weight:700}
+body.kd-mobile table.m-card td.m-title,body.kd-mobile #records-table td:nth-child(3){font-size:13.5px;font-weight:700}
+body.kd-mobile #records-table td:first-child{top:5px!important;right:5px!important;width:32px;height:32px}
+body.kd-mobile #records-table td:first-child .flag-star{font-size:20px}
+body.kd-mobile table.m-card td.m-actions button,body.kd-mobile table.m-card td.m-actions .top-btn{min-height:34px}
+body.kd-mobile .modal h3{font-size:15px!important}
+body.kd-mobile .modal label{font-size:10.5px}
+body.kd-mobile .modal{padding:16px!important}
+
+/* ===== CALM & SIMPLE (phone, Accounts): everything stays, just cleaner and grouped ===== */
+body.kd-mobile #page-records .call-stats-wrap{background:#fff;border:1px solid var(--border2);border-radius:12px;padding:10px;margin-bottom:10px}
+body.kd-mobile #page-records .call-stats-head{margin-bottom:8px}
+body.kd-mobile #page-records .cs-card{background:#f8fafc;border:0;box-shadow:none;border-radius:10px}
+body.kd-mobile #page-records .cs-card.active{background:#f0fdf4;box-shadow:inset 0 0 0 1.5px var(--green)}
+body.kd-mobile #page-records .cs-hint{display:block;grid-column:1/-1;font-size:10.5px;color:var(--text3);font-weight:400;order:99}
+body.kd-mobile #page-records .acc-filter-toolbar{box-shadow:none;border-radius:12px}
+body.kd-mobile #page-records .acc-filter-toolbar::before{content:"FILTERS";display:block;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);margin:0 2px 6px}
+body.kd-mobile #page-records .acc-filter-row select,body.kd-mobile #page-records .acc-filter-row button{box-shadow:none!important;background:#f8fafc;border-color:#e2e8f0;border-radius:9px;min-height:36px!important}
+body.kd-mobile #page-records .flag-filter-btn{background:#fffbeb!important;border-color:#fde68a!important}
+body.kd-mobile #page-records .page-header .top-btn:not(.accent){background:#fff;border-color:#e2e8f0;box-shadow:none;color:var(--text2)}
+body.kd-mobile #page-records .page-header .top-btn.accent{box-shadow:none}
+body.kd-mobile #page-records .page-header>div:last-child{align-items:stretch}
+body.kd-mobile #page-records .page-header .dropdown{height:100%;position:relative}
+body.kd-mobile #page-records .page-header .dropdown>.top-btn{height:100%;width:100%}
+body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow:none;border-color:#e2e8f0!important}
+
+</style>
+
 </body>
 </html>
