@@ -9466,6 +9466,15 @@ function renderFundingPanel(){
   const qFrom = document.getElementById('fpanel-date-from').value||'';
   const qTo = document.getElementById('fpanel-date-to').value||'';
 
+  // Word-by-word name match: every typed word must appear somewhere in the name, in any
+  // order, so "pandurang bavdane" finds "PANDURANG BABU BAVDANE" (middle name skipped).
+  const _fpNameMatch = (name, q) => {
+    const n = name.replace(/\s+/g,' ');
+    if(n.includes(q)) return true;
+    const toks = q.split(/\s+/).filter(Boolean);
+    return toks.length > 0 && toks.every(t => n.includes(t));
+  };
+
   const isActiveLoan = loan => !!(DB.records||[]).find(x=>getLoan(x)===loan);
 
   // In Name filter = "show every case of these customers": a customer who has at least one
@@ -9477,7 +9486,7 @@ function renderFundingPanel(){
 
   let filtered = all.filter(f=>{
     const name = (f.customer || getFundingCustomerName(f.loan) || '').toLowerCase();
-    if(qCustomer && !name.includes(qCustomer)) return false;
+    if(qCustomer && !_fpNameMatch(name, qCustomer)) return false;
     if(qLoan && !(f.loan||'').toLowerCase().includes(qLoan)) return false;
     if(qAmt){
       const fa = parseFloat(f.amount)||0, ea = parseFloat(f.emi)||0;
