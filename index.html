@@ -20369,7 +20369,9 @@ function renderReceiptCases(){
   var sumCol=col.reduce(function(t,c){ var v=(c.collectedAmt!==''&&c.collectedAmt!=null)?c.collectedAmt:c.amount; return t+(parseFloat(v)||0); },0);
   document.getElementById('rc-s-col-sub').textContent=_rcMoney(sumCol)+' collected';
   document.getElementById('rc-s-pen').textContent=pen.length;
-  document.getElementById('rc-s-pen-sub').textContent=_rcMoney(sum(pen))+' still pending';
+  /* extra collected on collected cases (collected amt > case amt) is set off against the pending total */
+  var extraCol=col.reduce(function(t,c){ if(c.collectedAmt===''||c.collectedAmt==null) return t; var d=(parseFloat(c.collectedAmt)||0)-(parseFloat(c.amount)||0); return d>0?t+d:t; },0);
+  document.getElementById('rc-s-pen-sub').textContent=_rcMoney(Math.max(0,sum(pen)-extraCol))+' still pending'+(extraCol>0?' (after \u20b9'+extraCol.toLocaleString('en-IN')+' extra collected)':'');
   document.getElementById('rc-s-pct').textContent=scope.length?Math.round(col.length*100/scope.length)+'%':'0%';
   rcRenderBadge();
 
