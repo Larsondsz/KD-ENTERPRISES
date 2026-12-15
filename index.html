@@ -3262,6 +3262,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
           <span class="material-icons-round mi">download</span>Export
         </button>
         <div class="dropdown-menu">
+          <div class="dropdown-item" onclick="exportOriginalExcel()" title="Download all accounts in one clean sheet — Loan No, Customer, BKT, Mobile, Vehicle No, EMI, POS … in proper columns"><span class="material-icons-round mi">grid_on</span>Download Original Excel</div>
           <div class="dropdown-item" onclick="exportData('csv')"><span class="material-icons-round mi">table_chart</span>Export CSV</div>
           <div class="dropdown-item" onclick="exportData('json')"><span class="material-icons-round mi">code</span>Export JSON</div>
         </div>
@@ -7936,7 +7937,7 @@ function renderRecordTable(){
       const _veh=[getMfr(r),getProduct(r)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' ');
       return `<tr class="${_fl?'flagged-row':''}" onclick="openDetail('${loan.replace(/'/g,"\\'")}')">
       <td style="text-align:center;padding:6px 4px" onclick="event.stopPropagation();toggleFlag('${loan}')"><span class="flag-star ${_fl?'flagged':'unflagged'}">${_fl?'★':'☆'}</span></td>
-      <td>${cust||'—'}</td>
+      <td class="cust-cell">${cust||'—'}</td>
       <td><span class="vehicle-tag" style="border-color:var(--green3)">${loan}</span></td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap">${mob||'—'}${mob?' '+_contactActionsHTML(mob,'sm',cust,loan):''}${_calledTodayBadge(loan)}</td>
       <td style="text-align:right">${fmt(emi)}</td>
@@ -7977,7 +7978,7 @@ function renderRecordTable(){
     return `<tr class="${_fl?'flagged-row':''}" onclick="openDetail('${loan.replace(/'/g,"\\'")}')">
       <td style="text-align:center;padding:6px 4px" onclick="event.stopPropagation();toggleFlag('${loan}')"><span class="flag-star ${_fl?'flagged':'unflagged'}">${_fl?'★':'☆'}</span></td>
       <td><span class="vehicle-tag" style="border-color:var(--green3)">${loan}</span></td>
-      <td>${cust||'—'}</td>
+      <td class="cust-cell">${cust||'—'}</td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap">${mob||'—'}${mob?' '+_contactActionsHTML(mob,'sm',cust,loan):''}${_calledTodayBadge(loan)}</td>
       <td style="color:var(--gold);font-weight:600">${fmt(pos)}</td>
       <td style="color:var(--orange);font-weight:600">${tos?fmt(tos):'—'}</td>
@@ -12145,6 +12146,70 @@ function exportData(format){
     downloadBlob(blob,'kd_export.json');
   }
   toast(`Exported ${filteredRecords.length} records`,'success');
+}
+// ===== ORIGINAL EXCEL — all accounts in one clean sheet, columns taken from the app's mapped fields =====
+// Works whatever the uploaded files' own headers were (each file is already mapped on import), so
+// Loan No / Bucket / Mobile / Vehicle No etc. always land in the same proper columns.
+function exportOriginalExcel(){
+  const recs = (typeof filteredRecords!=='undefined' && filteredRecords.length) ? filteredRecords : getActiveRecords();
+  if(!recs.length){ toast('No records to export','warning'); return; }
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded yet — try again in a moment','error'); return; }
+  const num=v=>{
+    if(v===undefined||v===null) return '';
+    if(typeof v==='number') return v;
+    const t=String(v).trim().replace(/,/g,'');
+    return (t!=='' && /^-?\d+(\.\d+)?$/.test(t)) ? Number(t) : String(v).trim();
+  };
+  const txt=v=>String(v==null?'':v).trim();
+  // [heading, getter, isNumeric] — in the order you read a case: loan, customer, bucket, mobile, vehicle …
+  const COLS=[
+    ['Loan Number',r=>getLoan(r),false],
+    ['Customer Name',r=>getCust(r),false],
+    ['BKT',r=>String(getBucket(r)==null?'':getBucket(r)).trim().toUpperCase(),true],
+    ['Mobile Number',r=>getMobile(r),false],
+    ['Vehicle No',r=>getVehicle(r),false],
+    ['EMI',r=>getEMI(r),true],
+    ['POS',r=>getPOS(r),true],
+    ['TOS',r=>getTOS(r),true],
+    ['DPD',r=>getDPD(r),true],
+    ['Manufacturer',r=>getMfr(r),false],
+    ['Product / Model',r=>getProduct(r),false],
+    ['Engine No',r=>getEngine(r),false],
+    ['Chassis No',r=>getChassis(r),false],
+    ['Finance Amount',r=>getFinanceAmt(r),true],
+    ['Area',r=>getArea(r),false],
+    ['Zone',r=>getZone(r),false],
+    ['Address',r=>getAddress(r),false],
+    ['Agency',r=>getAgency(r),false],
+    ['CRE / Agent',r=>getCRE(r),false],
+    ['Bounce Months',r=>getBounceMonths(r),false]
+  ];
+  const safe=(fn,r)=>{ try{ return fn(r); }catch(e){ return ''; } };
+  // BKT-wise order: X first, then 1,2,3 … 9 (and higher), then HP, anything else after, blank last; same BKT → by loan number
+  const bktRank=v=>{
+    const t=String(v==null?'':v).trim().toUpperCase();
+    if(t==='') return 3000;
+    if(t==='X') return 0;
+    if(/^-?\d+(\.\d+)?$/.test(t)) return 1+Math.max(0,parseFloat(t));
+    if(t==='HP') return 2000;
+    return 2500;
+  };
+  const sorted=recs.map(r=>({r:r,k:bktRank(safe(getBucket,r)),l:txt(safe(getLoan,r))}))
+    .sort((a,b)=> a.k-b.k || a.l.localeCompare(b.l,undefined,{numeric:true,sensitivity:'base'}))
+    .map(o=>o.r);
+  const rows=sorted.map(r=>COLS.map(c=>c[2]?num(safe(c[1],r)):txt(safe(c[1],r))));
+  // keep only columns that have data in at least one case (Loan Number always stays)
+  const keep=COLS.map((c,i)=>i===0 || rows.some(row=>row[i]!==''));
+  const heads=['Sr No'].concat(COLS.filter((c,i)=>keep[i]).map(c=>c[0]));
+  const aoa=[heads].concat(rows.map((row,n)=>[n+1].concat(row.filter((v,i)=>keep[i]))));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=heads.map((h,i)=>{ let w=String(h).length; for(let j=1;j<Math.min(aoa.length,300);j++){ const l=String(aoa[j][i]==null?'':aoa[j][i]).length; if(l>w) w=l; } return {wch:Math.min(Math.max(w+2,8),h==='Address'?60:36)}; });
+  ws['!freeze']={xSplit:0,ySplit:1}; ws['!views']=[{state:'frozen',ySplit:1}];
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:heads.length-1}})};
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Accounts');
+  XLSX.writeFile(wb,'KD_Original_Accounts_'+new Date().toLocaleDateString('en-CA')+'.xlsx');
+  toast('Excel downloaded — '+recs.length+' cases, '+(heads.length-1)+' columns','success');
 }
 // ===== FEEDBACK EXCEL (MANBA format — one sheet per bounce count: BKT 2, BKT 3 …) =====
 const _FB_COLS_2 = ['Sr No','LanNo','CustmerName','EMIAmount','Bounce','Total Bounce','EmiDate','Mobile','Calling Remark','Calling Feedback','Amt Recievd','Paid Date','PTP DATE','Status','Vehicle_No','MODEL','INSTALLMENT','MonthYear','Ref1_Name','Ref1_Cell','Ref2_Name','Ref2_Cell','ChasisNo','EngineNo','LocalityName','Cell','CurrentAddress','CustomerPermanentAddress','CustomerOfficeAddress','BounceReason','DEPTYPE','LTV','VehicleName_Model'];
@@ -18800,6 +18865,7 @@ body,.page,#main{background:var(--bg)}
 #page-collection input::placeholder,#page-collection textarea::placeholder{color:var(--text3)!important}
 .filter-bar,.acc-filters,#page-accounts [class*="filter"]{background:var(--bg3)!important;border-color:var(--border)!important;color:var(--text)!important}
 #page-accounts select,#page-accounts input{background:#fff!important;color:var(--text)!important;border-color:var(--border2)!important}
+#records-table td.cust-cell{white-space:normal;max-width:none;min-width:210px;overflow:visible;text-overflow:clip;line-height:1.3;font-weight:600}
 #records-table thead th{background:var(--bg4)!important;color:var(--text2)!important}
 #records-table tbody tr td{background:#fff!important;color:var(--text)!important}
 #records-table tbody tr:nth-child(even) td{background:#fafbfd!important}
