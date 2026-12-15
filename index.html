@@ -7399,6 +7399,68 @@ const _IMP_KW = [
   {re:/job|naukri|hospital|accident|death|expire|sick|bimar|lost work|business (loss|band)/i, pts:12, cls:'', why:'Genuine hardship mentioned — settle/PTP chance'}
 ];
 function _impDaysFrom(d){ const t=new Date(String(d).length<=10?d+'T00:00:00':d); if(isNaN(t)) return null; const n=new Date(); n.setHours(0,0,0,0); return Math.round((t-n)/864e5); }
+// ---- Promise-date reader: finds "will pay on 16 / by 20th / 16 dec / 16/12 / month end / kal / tomorrow …" in feedback text ----
+const _IMP_PAYCTX=/pay|paid|emi|deposit|transfer|send|arrange|clear|settle|bhar|dega|dunga|karega|karunga|jama|ptp|promis|collect|amount|money|paisa|aayega|aaega|will/i;
+const _IMP_MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11};
+const _IMP_MONRE='(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const _IMP_WD={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,thurs:4,friday:5,saturday:6};
+function _impMid(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
+// returns a midnight Date (the promised pay date) or null. Dates are read relative to WHEN the feedback was written.
+function _impTextDate(text, baseTs){
+  if(!text) return null;
+  const t=String(text).toLowerCase().replace(/[–—]/g,'-');
+  if(!_IMP_PAYCTX.test(t)) return null;
+  const base=_impMid(baseTs||Date.now());
+  const mk=(y,m,d)=>{ const x=new Date(y,m,d); const em=((m%12)+12)%12; return (x.getMonth()===em && x.getDate()===d)?_impMid(x):null; };
+  const dayOnly=(d)=>{ // a bare day-of-month: this month if still ahead of the feedback date, else next month
+    if(d<1||d>31) return null;
+    let r=mk(base.getFullYear(),base.getMonth(),d);
+    if(!r || r<base){ r=mk(base.getFullYear(),base.getMonth()+1,d) || r; }
+    return r;
+  };
+  let m;
+  // 1) full / partial numeric dates  16/12/2026  16-12-26  16/12   (dot only when a year is present)
+  if((m=t.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/)) || (m=t.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b/))){
+    const d=+m[1], mo=+m[2]-1; let y=m[3]?+m[3]:base.getFullYear(); if(y<100) y+=2000;
+    if(d>=1&&d<=31&&mo>=0&&mo<=11){ let r=mk(y,mo,d); if(r && !m[3] && r<new Date(base.getTime()-60*864e5)) r=mk(y+1,mo,d); if(r) return r; }
+  }
+  // 2) "16 dec", "16th december 2026", "dec 16"
+  if((m=t.match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?'+_IMP_MONRE+'\\b(?:\\s*,?\\s*(\\d{4}))?')))){
+    const d=+m[1], mo=_IMP_MON[m[2].slice(0,m[2].startsWith('sept')?4:3)]; let y=m[3]?+m[3]:base.getFullYear();
+    let r=mk(y,mo,d); if(r && !m[3] && r<new Date(base.getTime()-60*864e5)) r=mk(y+1,mo,d); if(r) return r;
+  }
+  if((m=t.match(new RegExp('\\b'+_IMP_MONRE+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*(?:am|pm|:))')))){
+    const d=+m[2], mo=_IMP_MON[m[1].slice(0,m[1].startsWith('sept')?4:3)]; let r=mk(base.getFullYear(),mo,d);
+    if(r && r<new Date(base.getTime()-60*864e5)) r=mk(base.getFullYear()+1,mo,d); if(r) return r;
+  }
+  // 3) relative words (relative to the feedback date)
+  if(/day after tomorrow|parso|parson/.test(t)) return new Date(base.getTime()+2*864e5);
+  if(/\b(tomorrow|tmrw|tmr|kal)\b/.test(t)) return new Date(base.getTime()+864e5);
+  if(/\b(today|aaj|aj)\b/.test(t)) return base;
+  if(/month[\s-]?end|end of (?:the |this |current )?month|mahine (?:ke )?(?:end|ant|last)|end of month|eom/.test(t)) return _impMid(new Date(base.getFullYear(),base.getMonth()+1,0));
+  if(/next week|agle (?:hafte|week)|next wk/.test(t)) return new Date(base.getTime()+7*864e5);
+  // 4) weekday names → next such day
+  if((m=t.match(/\b(sunday|monday|tuesday|wednesday|thursday|thurs|friday|saturday)\b/))){
+    let diff=(_IMP_WD[m[1]]-base.getDay()+7)%7; if(diff===0) diff=7; return new Date(base.getTime()+diff*864e5);
+  }
+  // 5) day-of-month wordings: 16th · 16 tarikh · 16 ko · 16 tak · by/on/before/till 16
+  if((m=t.match(/\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(?:emi|instal))/))) { const r=dayOnly(+m[1]); if(r) return r; }
+  if((m=t.match(/\b(\d{1,2})\s*(?:tarikh|tareekh|tarik|date|ko|tak)\b/))) { const r=dayOnly(+m[1]); if(r) return r; }
+  if((m=t.match(/\b(?:by|on|before|till|until|upto|up to|latest|date)\s+(?:the\s+)?(\d{1,2})\b(?!\s*(?:am|pm|:|hrs|hours|days?|emi|rs|₹|k\b|%))/))) { const r=dayOnly(+m[1]); if(r) return r; }
+  // 6) "...pay 1 emi 16" — a day number written right after EMI
+  if((m=t.match(/\bemi\s*(\d{1,2})\b(?!\s*(?:\/|-|\.\d))/)) && /pay|dega|karega|dunga|karunga/.test(t)) { const r=dayOnly(+m[1]); if(r) return r; }
+  return null;
+}
+function _impPromise(fbs){
+  // latest feedback (of the last 5) that carries a date; ignored if a later feedback was written after that date
+  const recent=fbs.slice(-5);
+  for(let i=recent.length-1;i>=0;i--){
+    const d=_impTextDate(recent[i].text, recent[i].ts); if(!d) continue;
+    const later=recent.slice(i+1).some(f=>_impMid(f.ts)>d);
+    return later?null:d;
+  }
+  return null;
+}
 function _impScore(r){
   const loan=getLoan(r), meta=DB.recordMeta[loan]||{}, rs=_rdCur().start||0, why=[]; let sc=0;
   const add=(p,t,c)=>{ sc+=p; why.push({t:t,c:c||''}); };
@@ -7407,9 +7469,11 @@ function _impScore(r){
   if(meta.fileStatus==='Not Active') return null;
   if(getActiveCollections().some(c=>c.loan===loan && new Date(c.date||c.ts).getTime()>=rs)) return null;
   // PTP
+  let due=null;
   if(meta.ptpEnabled && meta.ptpDate){
     const d=_impDaysFrom(meta.ptpDate);
     if(d!==null){
+      due={days:d,label:_fbDate(meta.ptpDate)};
       if(d<0) add(45,'PTP broken '+(-d)+' day'+(d===-1?'':'s')+' ago — follow up now','r');
       else if(d===0) add(60,'PTP due TODAY'+(meta.ptpAmount?' (Rs.'+meta.ptpAmount+')':''),'r');
       else if(d===1) add(40,'PTP due tomorrow','o');
@@ -7421,6 +7485,20 @@ function _impScore(r){
   const fbs=_fbFeedback(loan), recent=fbs.slice(-3); const seen={};
   recent.forEach((x,i)=>{ const w=(i===recent.length-1)?1:0.6;
     _IMP_KW.forEach(k=>{ if(!seen[k.why] && k.re.test(x.text)){ seen[k.why]=1; add(Math.round(k.pts*w),k.why+(w<1?' (earlier)':''),k.cls); } }); });
+  // promised date written in the feedback ("will pay 16", "by 20th", "month end", "kal" …)
+  if(!due){
+    const pd=_impPromise(fbs);
+    if(pd){
+      const dd=Math.round((pd-_impMid(Date.now()))/864e5), lab=pd.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+      due={days:dd,label:lab};
+      if(dd<0){ if(dd>=-7) add(40,'📅 Promised date passed '+(-dd)+' day'+(dd===-1?'':'s')+' ago ('+lab+') — follow up now','r'); else due=null; }
+      else if(dd===0) add(70,'📅 Promised to pay TODAY ('+lab+')','r');
+      else if(dd===1) add(60,'📅 Promised to pay TOMORROW ('+lab+')','o');
+      else if(dd<=3) add(35,'📅 Promised date in '+dd+' days ('+lab+')','o');
+      else if(dd<=7) add(25,'📅 Promised date '+lab,'b');
+      else add(15,'📅 Promised date '+lab,'b');
+    }
+  }
   // unreachable streak
   let streak=0; for(let i=fbs.length-1;i>=0;i--){ const c=_fbCode(fbs[i].text); if(c==='RNR'||c==='NC'||c==='SWO') streak++; else break; }
   if(streak>=3) add(15,'Unreachable '+streak+' times in a row — try alternate number / visit','o');
@@ -7435,12 +7513,19 @@ function _impScore(r){
   const lastAll=calls.length?calls[calls.length-1]:0;
   if(!calls.some(t=>t>=rs)) add(bc>=3?12:6,'Not called yet this round','');
   else if(lastAll && (Date.now()-lastAll)>7*864e5) add(10,'Last call '+Math.floor((Date.now()-lastAll)/864e5)+' days ago','');
-  return {r:r,loan:loan,score:sc,why:why,last:fbs.length?fbs[fbs.length-1]:null,bc:bc,tb:tb};
+  const intent=why.some(w=>w.t.indexOf('payment intent')>=0);
+  return {r:r,loan:loan,score:sc,why:why,last:fbs.length?fbs[fbs.length-1]:null,bc:bc,tb:tb,due:due,intent:intent};
 }
 let _impCache=[], _impTier='all';
 function _impCompute(){
   const out=[]; getActiveRecords().forEach(r=>{ const x=_impScore(r); if(x && x.score>=25) out.push(x); });
-  out.sort((a,b)=>b.score-a.score); _impCache=out; return out;
+  // Order: 1) cases with a promised/PTP date today or ahead — nearest date first (today, tomorrow, …)
+  //        2) promise date just passed (follow up)   3) "will pay" type cases   4) the rest — each by score
+  const tier=x=>(x.due&&x.due.days>=0)?0:(x.due&&x.due.days<0&&x.due.days>=-7)?1:x.intent?2:3;
+  out.sort((a,b)=>{ const ta=tier(a), tb=tier(b); if(ta!==tb) return ta-tb;
+    if(ta===0 && a.due.days!==b.due.days) return a.due.days-b.due.days;
+    return b.score-a.score; });
+  _impCache=out; return out;
 }
 function _impTierOf(sc){ return sc>=70?'crit':sc>=45?'high':'med'; }
 function _impEsc(t){ return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
