@@ -2481,6 +2481,10 @@ body.sidebar-collapsed #archive-preview-banner { left:56px; }
 .fp-month-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px;background:#f1f5f9;border-bottom:1px solid #e2e8f0}
 .fp-month-bar .mname{font-size:15px;font-weight:700;color:#0f172a}
 .fp-month-bar .mname small{font-weight:500;color:#64748b;font-size:12px;margin-left:6px}
+.fp-assign{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:3px 11px 3px 8px;border-radius:999px;border:1px dashed #94a3b8;background:#fff;color:#475569;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;user-select:none}
+.fp-assign .mi{font-size:15px}
+.fp-assign.on{border:1px solid #86efac;background:#f0fdf4;color:#166534}
+.fp-assign:hover{filter:brightness(.96)}
 .fp-month-stats{display:flex;gap:22px;flex-wrap:wrap}
 .fp-month-stats div{font-size:11px;color:#64748b;text-align:right;line-height:1.3}
 .fp-month-stats b{display:block;font-size:14px;color:#0f172a;font-weight:700}
@@ -6289,6 +6293,7 @@ let DB = {
   flags: {},         // { loanNum: true } — starred/flagged cases
   fundingPool: { base: 0, log: [] }, // global funding pool: manual base + add/deduct log
   rounds: [],        // calling rounds: [{n,start,end,summary}]
+  fundMonthStaff: {}, // Funding Panel: whole month assigned to a staff member { 'YYYY-MM': {name, ts} }
 };
 let filteredRecords = [];
 let currentPage = 1;
@@ -6331,6 +6336,7 @@ async function _fbSaveMeta(){
       flags:       DB.flags,
       fundingPool: DB.fundingPool,
       rounds:      DB.rounds || [],
+      fundMonthStaff: DB.fundMonthStaff || {},
     });
     _setSyncState('synced');
   } catch(err){
@@ -6396,6 +6402,7 @@ function _fbSubscribe(){
       DB.flags        = data.flags        || {};
       DB.fundingPool  = data.fundingPool  || { base: 0, log: [] };
       DB.rounds       = data.rounds       || [];
+      DB.fundMonthStaff = data.fundMonthStaff || {};
     }
     _migrateFundingRecords();
     // Re-render live data (meta only, records separate)
@@ -9424,7 +9431,9 @@ function renderFundingPanel(){
     const cur = monthSel.value;
     const optsHTML = '<option value="">All Months</option>' + monthKeys.map(m=>{
       const label = new Date(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-      return `<option value="${m}">${label}</option>`;
+      const asg = (DB.fundMonthStaff||{})[m];
+      const asgTxt = asg && asg.name ? ' \u00b7 ' + String(asg.name).replace(/&/g,'&amp;').replace(/</g,'&lt;') : '';
+      return `<option value="${m}">${label}${asgTxt}</option>`;
     }).join('');
     if(monthSel.innerHTML !== optsHTML){ monthSel.innerHTML = optsHTML; monthSel.value = cur; }
   }
@@ -9522,7 +9531,8 @@ function renderFundingPanel(){
     const label = qMonth ? new Date(qMonth+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'}) : 'Filtered Results';
     monthLabelEl.textContent = 'Total Funding (' + label + ')';
     monthTotalEl.textContent = fmt(monthTotal);
-    monthSubEl.textContent = monthEntries.length + (qMonth ? ' entries this month' : ' entries matching filters');
+    const _asg = qMonth ? (DB.fundMonthStaff||{})[qMonth] : null;
+    monthSubEl.textContent = monthEntries.length + (qMonth ? ' entries this month' : ' entries matching filters') + (_asg && _asg.name ? ' \u00b7 ' + _asg.name : '');
   } else {
     monthLabelEl.textContent = 'Total Funding (Selected Month)';
     monthTotalEl.textContent = '—';
@@ -9709,7 +9719,7 @@ function renderFundingPanel(){
     }).join('');
     return `<div class="fp-month-card">
       <div class="fp-month-bar">
-        <div class="mname">${label}<small>${entries.length} entr${entries.length===1?'y':'ies'} · ${paidN} paid</small></div>
+        <div class="mname">${label}<small>${entries.length} entr${entries.length===1?'y':'ies'} · ${paidN} paid</small>${m==='Undated'?'':_fpAssignChip(m)}</div>
         <div class="fp-month-stats">
           <div>Funded<b>${fmt(monthTotal)}</b></div>
           <div>Received<b class="g">${fmt(monthRecv)}</b></div>
@@ -9725,6 +9735,85 @@ function renderFundingPanel(){
       </table></div>
     </div>`;
   }).join('');
+}
+
+// ===== Funding Panel: assign a whole month's funding to a staff member =====
+function _fpAssignGet(m){ return (DB.fundMonthStaff||{})[m] || null; }
+function _fpAssignChip(m){
+  const a=_fpAssignGet(m);
+  const E=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return a && a.name
+    ? '<span class="fp-assign on" onclick="fpAssignMonth(\''+m+'\')" title="Assigned to '+E(a.name)+' — click to change"><span class="material-icons-round mi">person</span>'+E(a.name)+'</span>'
+    : '<span class="fp-assign" onclick="fpAssignMonth(\''+m+'\')" title="Put this whole month on a staff member"><span class="material-icons-round mi">person_add</span>Assign to staff</span>';
+}
+let _fpAssignMonthKey = '';
+async function fpAssignMonth(m){
+  if(typeof _blockIfViewOnly==='function' && _blockIfViewOnly()) return;
+  _fpAssignMonthKey = m;
+  let modal=document.getElementById('fp-assign-modal');
+  if(!modal){
+    modal=document.createElement('div');
+    modal.id='fp-assign-modal';
+    modal.style.cssText='position:fixed;inset:0;z-index:3200;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.55);padding:16px';
+    modal.innerHTML=
+      '<div style="background:#fff;color:#0f172a;border-radius:14px;width:100%;max-width:420px;padding:22px 22px 18px;box-shadow:0 20px 50px rgba(15,23,42,.35)">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div id="fp-assign-title" style="font-size:17px;font-weight:800"></div>'
+      +'<span class="material-icons-round mi" style="cursor:pointer;color:#64748b" onclick="fpAssignClose()">close</span></div>'
+      +'<div style="font-size:12.5px;color:#64748b;margin-bottom:14px">The whole month goes on this person\'s name. Pick a staff member or type a name.</div>'
+      +'<input id="fp-assign-name" list="fp-assign-staff-list" autocomplete="off" placeholder="Staff name…" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;background:#fff;color:#0f172a" onkeydown="if(event.key===\'Enter\')fpAssignSave()">'
+      +'<datalist id="fp-assign-staff-list"></datalist>'
+      +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap">'
+      +'<button id="fp-assign-remove" class="top-btn" onclick="fpAssignRemove()" style="color:#dc2626;margin-right:auto">Remove</button>'
+      +'<button class="top-btn" onclick="fpAssignClose()">Cancel</button>'
+      +'<button class="top-btn accent" onclick="fpAssignSave()">Save</button></div></div>';
+    modal.addEventListener('click',e=>{ if(e.target===modal) fpAssignClose(); });
+    document.body.appendChild(modal);
+  }
+  const label=new Date(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  document.getElementById('fp-assign-title').textContent='Assign '+label+' to staff';
+  const cur=_fpAssignGet(m);
+  document.getElementById('fp-assign-name').value=cur&&cur.name?cur.name:'';
+  document.getElementById('fp-assign-remove').style.display=cur?'':'none';
+  modal.style.display='flex';
+  setTimeout(()=>{ const i=document.getElementById('fp-assign-name'); if(i) i.focus(); },50);
+  // staff suggestions (active staff from the salary/staff list)
+  try{
+    const dl=document.getElementById('fp-assign-staff-list');
+    if(!window._fpStaffNames){
+      const all=await _getAllStaff();
+      window._fpStaffNames=all.filter(x=>x.active!==false&&x.name).map(x=>String(x.name).trim()).sort((a,b)=>a.localeCompare(b));
+    }
+    dl.innerHTML=window._fpStaffNames.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'">').join('');
+  }catch(e){}
+}
+function fpAssignClose(){ const m=document.getElementById('fp-assign-modal'); if(m) m.style.display='none'; }
+async function _fpSaveMonthStaff(){
+  if(!window.ACTIVE_DB) return;
+  _setSyncState('saving');
+  try{
+    const v=DB.fundMonthStaff||{};
+    await _rtdb.ref(_fbPath('meta/fundMonthStaff')).set(Object.keys(v).length?v:null);
+    _setSyncState('synced');
+  }catch(err){ console.error(err); _setSyncState('error'); toast('Sync error — '+err.message,'error'); }
+}
+async function fpAssignSave(){
+  const m=_fpAssignMonthKey; if(!m) return;
+  const name=(document.getElementById('fp-assign-name').value||'').trim();
+  if(!name){ toast('Type or pick a staff name (or use Remove)','warning'); return; }
+  DB.fundMonthStaff=DB.fundMonthStaff||{};
+  DB.fundMonthStaff[m]={name:name,ts:Date.now()};
+  fpAssignClose();
+  renderFundingPanel();
+  await _fpSaveMonthStaff();
+  toast(new Date(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'})+' assigned to '+name,'success');
+}
+async function fpAssignRemove(){
+  const m=_fpAssignMonthKey; if(!m||!DB.fundMonthStaff) return;
+  delete DB.fundMonthStaff[m];
+  fpAssignClose();
+  renderFundingPanel();
+  await _fpSaveMonthStaff();
+  toast('Assignment removed','success');
 }
 
 function showFundedCasesModal(){
@@ -19196,6 +19285,7 @@ body:not(.kd-mobile) #m-scrim,body:not(.kd-mobile) #m-drawer-extra{display:none!
   #page-funding-panel .fp-month-bar{position:sticky;top:var(--m-top);z-index:6;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.06)}
   #page-funding-panel .fp-month-bar .mname{font-size:16px}
   #page-funding-panel .fp-month-bar .mname small{display:block;margin:2px 0 0}
+  #page-funding-panel .fp-month-bar .fp-assign{margin:6px 0 0}
   #page-funding-panel .fp-month-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   #page-funding-panel .fp-month-stats div{text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 4px;min-width:0}
   #page-funding-panel .fp-month-stats b{font-size:13px;word-break:break-word}
