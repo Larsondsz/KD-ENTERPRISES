@@ -4198,8 +4198,13 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="form-field"><label>Given To *</label><input type="text" id="cg-person-in" list="cg-person-list" placeholder="Person name"><datalist id="cg-person-list"></datalist></div>
       <div class="form-field"><label>Receipt Number</label><input type="text" id="cg-rcpt-no" placeholder="Receipt no."></div>
       <div class="form-field"><label>Receipt Date</label><input type="date" id="cg-rcpt-date"></div>
-      <div class="form-field"><label>LAN Number</label><input type="text" id="cg-lan" placeholder="Loan / LAN no." onchange="cgAutofill()"></div>
-      <div class="form-field"><label>Customer Name</label><input type="text" id="cg-cust" placeholder="Customer name"></div>
+      <div class="form-field"><label>LAN Number</label><input type="text" id="cg-lan" placeholder="Loan / LAN no." onchange="cgAutofill()" autocomplete="off"></div>
+      <div class="form-field"><label>Customer Name</label><input type="text" id="cg-cust" placeholder="Customer name — type to search" autocomplete="off"></div>
+      <div class="form-field"><label>Vehicle Number</label><input type="text" id="cg-veh" placeholder="MH04XX0000" style="text-transform:uppercase" autocomplete="off"></div>
+      <div class="form-field"><label>Vehicle Model</label><input type="text" id="cg-model" placeholder="Model / product"></div>
+      <div class="form-field"><label>Chassis No.</label><input type="text" id="cg-chassis" placeholder="Chassis no." style="text-transform:uppercase"></div>
+      <div class="form-field"><label>Engine No.</label><input type="text" id="cg-engine" placeholder="Engine no." style="text-transform:uppercase"></div>
+      <div class="form-field"><label>Bucket</label><input type="text" id="cg-bucket" placeholder="Bucket"></div>
       <div class="form-field"><label>Actual Payout ₹</label><input type="number" id="cg-payout" min="0" step="any" placeholder="0" oninput="cgCalc()"></div>
       <div class="form-field"><label>Money Given ₹</label><input type="number" id="cg-given" min="0" step="any" placeholder="0" oninput="cgCalc()"></div>
       <div class="form-field" style="grid-column:1/-1"><label>Profit ₹ (auto = Payout − Money Given)</label><input type="text" id="cg-profit" readonly style="font-weight:800" value="₹0"></div>
@@ -21837,7 +21842,7 @@ function cgFiltered(){
   return _CG.filter(function(c){
     if(m && c.month!==m) return false;
     if(p && (c.person||'').trim()!==p) return false;
-    if(q){ var a=cgAmts(c); if([c.person,c.customer,c.lan,c.receiptNo,c.note,a.pay,a.giv,a.profit].join(' ').toLowerCase().indexOf(q)<0) return false; }
+    if(q){ var a=cgAmts(c); if([c.person,c.customer,c.lan,c.vehicle,c.model,c.chassis,c.engine,c.bucket,c.receiptNo,c.note,a.pay,a.giv,a.profit].join(' ').toLowerCase().indexOf(q)<0) return false; }
     return true;
   }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||'') || (b.createdAt||'').localeCompare(a.createdAt||''); });
 }
@@ -21888,7 +21893,7 @@ function renderCashLedger(){
     var a=cgAmts(c);
     return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+_rvDate(c.date)+'</td>'
       +'<td style="font-weight:700">'+_rvEsc(c.person||'—')+'</td>'
-      +'<td>'+_rvEsc(c.customer||'—')+'</td><td style="white-space:nowrap">'+_rvEsc(c.lan||'—')+'</td>'
+      +'<td>'+_rvEsc(c.customer||'—')+(c.vehicle||c.model||c.bucket?'<div style="font-size:11px;color:var(--text3);font-family:monospace">'+_rvEsc([c.vehicle,c.model,c.bucket?('Bkt '+c.bucket):''].filter(Boolean).join(' · '))+'</div>':'')+'</td><td style="white-space:nowrap">'+_rvEsc(c.lan||'—')+'</td>'
       +'<td style="white-space:nowrap">'+(c.receiptNo||c.receiptDate?'<div style="font-weight:700">'+_rvEsc(c.receiptNo||'—')+'</div><div style="font-size:11px;color:var(--text3)">'+(c.receiptDate?_rvDate(c.receiptDate):'')+'</div>':'—')+'</td>'
       +'<td style="max-width:300px;white-space:pre-wrap;word-break:break-word">'+(c.note?_rvEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</td>'
       +'<td style="text-align:right;font-weight:700;color:#3498db">'+_rvMoney(a.pay)+'</td>'
@@ -21921,6 +21926,12 @@ function cgOpenModal(id){
   document.getElementById('cg-rcpt-date').value=c?(c.receiptDate||''):'';
   document.getElementById('cg-lan').value=c?(c.lan||''):'';
   document.getElementById('cg-cust').value=c?(c.customer||''):'';
+  document.getElementById('cg-veh').value=c?(c.vehicle||''):'';
+  document.getElementById('cg-model').value=c?(c.model||''):'';
+  document.getElementById('cg-chassis').value=c?(c.chassis||''):'';
+  document.getElementById('cg-engine').value=c?(c.engine||''):'';
+  document.getElementById('cg-bucket').value=c?(c.bucket||''):'';
+  cgSugHide();
   cgCalc();
   document.getElementById('cg-modal').style.display='flex';
   setTimeout(function(){ document.getElementById('cg-person-in').focus(); },50);
@@ -21928,12 +21939,66 @@ function cgOpenModal(id){
 /* typing a LAN number that exists in allocation data / Seizure List fills the customer name */
 function cgAutofill(){
   try{
-    var v=_rvV('cg-lan'); if(!v || _rvV('cg-cust')) return;
-    var hits=(typeof _rvSearch==='function')?_rvSearch(v,1,'loan'):[];
-    for(var i=0;i<hits.length;i++){ if(hits[i].customer){ document.getElementById('cg-cust').value=hits[i].customer; return; } }
+    var v=_rvV('cg-lan'); if(!v) return;
+    var hits=(typeof _rvSearch==='function')?_rvSearch(v,2,'loan'):[];
+    if(!hits.length) return;
+    hits.sort(function(a,b){ return (a.src==='Allocation data'?0:1)-(b.src==='Allocation data'?0:1); });
+    hits.forEach(function(o){ _cgFill(o,false); });
+    toast('Details filled from '+hits.map(function(o){return o.src;}).join(' + '));
   }catch(e){}
 }
-function cgCloseModal(){ document.getElementById('cg-modal').style.display='none'; }
+/* typing in Customer Name / LAN shows matching people from allocation data + Seizure List (same search as Repo Vehicles) */
+var _cgSugEl=null, _cgSugItems=[], _cgSugIdx=-1, _cgSugT=null;
+function _cgFill(o,overwrite){
+  var set=function(id,val,up){ var e=document.getElementById(id); if(!e||!val) return; if(!overwrite && e.value.trim()) return; e.value=up?String(val).toUpperCase().replace(/\s+/g,''):val; };
+  set('cg-lan',o.loan); set('cg-cust',o.customer); set('cg-veh',o.vehicle,1); set('cg-model',o.model);
+  set('cg-chassis',o.chassis,1); set('cg-engine',o.engine,1); set('cg-bucket',o.bucket);
+}
+function cgSugHide(){ if(_cgSugEl) _cgSugEl.style.display='none'; _cgSugIdx=-1; }
+function _cgSugPaint(){ if(!_cgSugEl) return; Array.prototype.forEach.call(_cgSugEl.querySelectorAll('[data-i]'),function(el){ el.style.background=(+el.getAttribute('data-i')===_cgSugIdx)?'var(--bg4)':'transparent'; }); }
+function cgSugShow(inp){
+  var q=inp.value.trim();
+  if(!_cgSugEl){ _cgSugEl=document.createElement('div'); _cgSugEl.style.cssText='position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:80;max-height:290px;overflow-y:auto;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none;text-transform:none;letter-spacing:0'; }
+  var box=_cgSugEl;
+  if(_rvNorm(q).length<2){ cgSugHide(); return; }
+  var host=inp.parentNode; host.style.position='relative'; if(box.parentNode!==host) host.appendChild(box);
+  _cgSugItems=_rvSearch(q,6); _cgSugIdx=-1;
+  if(!_cgSugItems.length){ box.innerHTML='<div style="padding:10px 12px;font-size:12px;opacity:.7">No matching record in the Seizure List or allocation data</div>'; }
+  else {
+    box.innerHTML=_cgSugItems.map(function(o,i){
+      var badge=o.src==='Seizure List'?'rgba(34,197,94,.2);color:#16a34a':'rgba(59,130,246,.2);color:#3b82f6';
+      var line2=[o.vehicle,o.loan,o.model].filter(Boolean).join(' · ');
+      return '<div data-i="'+i+'" onmousedown="event.preventDefault();cgPickSug('+i+')" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border2)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_rvEsc(o.customer||'(no name)')+'</span>'
+        +'<span style="font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:8px;white-space:nowrap;background:'+badge+'">'+_rvEsc(o.src==='Seizure List'?('Seizure'+(o.tag?' · '+o.tag:'')):'Allocation')+'</span></div>'
+        +'<div style="font-size:11.5px;opacity:.75;margin-top:2px;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_rvEsc(line2||'—')+'</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-i]'),function(el){ el.onmouseover=function(){ _cgSugIdx=+el.getAttribute('data-i'); _cgSugPaint(); }; });
+  }
+  box.style.display='block';
+}
+function cgPickSug(i){
+  var o=_cgSugItems[i]; if(!o) return;
+  _cgFill(o,true); cgSugHide(); toast('Details filled from '+o.src);
+}
+(function(){
+  var ids=['cg-cust','cg-lan','cg-veh'];
+  ids.forEach(function(id){
+    var e=document.getElementById(id); if(!e) return;
+    e.addEventListener('input',function(){ clearTimeout(_cgSugT); _cgSugT=setTimeout(function(){ cgSugShow(e); },200); });
+    e.addEventListener('keydown',function(ev){
+      if(!_cgSugEl || _cgSugEl.style.display==='none') return;
+      if(ev.key==='ArrowDown'){ ev.preventDefault(); if(_cgSugItems.length){ _cgSugIdx=(_cgSugIdx+1)%_cgSugItems.length; _cgSugPaint(); } }
+      else if(ev.key==='ArrowUp'){ ev.preventDefault(); if(_cgSugItems.length){ _cgSugIdx=(_cgSugIdx-1+_cgSugItems.length)%_cgSugItems.length; _cgSugPaint(); } }
+      else if(ev.key==='Enter'){ if(_cgSugIdx>=0){ ev.preventDefault(); cgPickSug(_cgSugIdx); } }
+      else if(ev.key==='Escape'){ cgSugHide(); ev.stopPropagation(); }
+    });
+  });
+  document.addEventListener('mousedown',function(ev){
+    if(_cgSugEl && _cgSugEl.style.display!=='none' && !_cgSugEl.contains(ev.target) && ['cg-cust','cg-lan','cg-veh'].indexOf(ev.target.id)<0) cgSugHide();
+  });
+})();
+function cgCloseModal(){ cgSugHide(); document.getElementById('cg-modal').style.display='none'; }
 function cgSave(){
   if(_blockIfViewOnly()) return;
   if(!_cgRef){ toast('Select a finance company first','error'); return; }
@@ -21941,7 +22006,7 @@ function cgSave(){
   var pay=_rvN(_rvV('cg-payout')), giv=_rvN(_rvV('cg-given'));
   if(!person){ toast('Enter who the money was given to','warning'); return; }
   if(!(pay>0) && !(giv>0)){ toast('Enter the payout and / or money given','warning'); return; }
-  var fields={date:date, month:date.slice(0,7), person:person, payout:pay, given:giv, profit:pay-giv, note:_rvV('cg-note'), receiptNo:_rvV('cg-rcpt-no'), receiptDate:_rvV('cg-rcpt-date'), lan:_rvV('cg-lan'), customer:_rvV('cg-cust'), updatedAt:new Date().toISOString(), type:null, amount:null};
+  var fields={date:date, month:date.slice(0,7), person:person, payout:pay, given:giv, profit:pay-giv, note:_rvV('cg-note'), receiptNo:_rvV('cg-rcpt-no'), receiptDate:_rvV('cg-rcpt-date'), lan:_rvV('cg-lan'), customer:_rvV('cg-cust'), vehicle:_rvV('cg-veh'), model:_rvV('cg-model'), chassis:_rvV('cg-chassis'), engine:_rvV('cg-engine'), bucket:_rvV('cg-bucket'), updatedAt:new Date().toISOString(), type:null, amount:null};
   var id=_rvV('cg-id'), isNew=!id;
   if(isNew){ id='cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); delete fields.type; delete fields.amount; }
   var btn=document.getElementById('cg-save-btn'); btn.disabled=true;
