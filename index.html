@@ -4211,6 +4211,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <div class="form-field"><label>Money Given ₹</label><input type="number" id="cg-given" min="0" step="any" placeholder="0" oninput="cgCalc()"></div>
       <div class="form-field"><label>Profit ₹ (Payout − Given)</label><input type="text" id="cg-profit" readonly style="font-weight:800" value="₹0"></div>
     </div>
+    <div class="form-field" style="margin-bottom:14px">
+      <label>Attach Receipts (photo / PDF — as many as you want)</label>
+      <input type="file" id="cg-rcpt-file" accept="application/pdf,image/*" multiple onchange="cgrPickFiles(this)">
+      <div id="cg-rcpt-preview" style="font-size:12px;color:var(--text2);margin-top:6px"></div>
+    </div>
     <div class="form-field">
       <label>Note</label>
       <textarea id="cg-note" rows="3" placeholder="Why / for which vehicle or work…"></textarea>
@@ -4218,6 +4223,19 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
     <div class="modal-actions">
       <button class="top-btn" onclick="cgCloseModal()">Cancel</button>
       <button class="top-btn accent" id="cg-save-btn" onclick="cgSave()">Save</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="cg-quick-rcpt" accept="application/pdf,image/*" multiple style="display:none" onchange="cgrQuickDone(this)">
+<div class="modal-overlay" id="cg-rcpts-modal">
+  <div class="modal" style="width:520px">
+    <h3>Receipts</h3>
+    <div id="cg-rcpts-who" style="font-size:12px;color:var(--text2);margin-bottom:10px"></div>
+    <div id="cg-rcpts-list"></div>
+    <div class="modal-actions">
+      <button class="top-btn" onclick="cgrAddMore()"><span class="material-icons-round mi">attach_file</span>Add more</button>
+      <button class="top-btn accent" onclick="cgrClose()">Close</button>
     </div>
   </div>
 </div>
@@ -21896,7 +21914,7 @@ function renderCashLedger(){
     return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+_rvDate(c.date)+'</td>'
       +'<td style="font-weight:700">'+_rvEsc(c.person||'—')+'</td>'
       +'<td>'+_rvEsc(c.customer||'—')+(c.vehicle||c.model||c.bucket?'<div style="font-size:11px;color:var(--text3);font-family:monospace">'+_rvEsc([c.vehicle,c.model,c.bucket?('Bkt '+c.bucket):''].filter(Boolean).join(' · '))+'</div>':'')+'</td><td style="white-space:nowrap">'+_rvEsc(c.lan||'—')+'</td>'
-      +'<td style="white-space:nowrap">'+(c.receiptNo||c.receiptDate?'<div style="font-weight:700">'+_rvEsc(c.receiptNo||'—')+'</div><div style="font-size:11px;color:var(--text3)">'+(c.receiptDate?_rvDate(c.receiptDate):'')+'</div>':'—')+'</td>'
+      +'<td style="white-space:nowrap">'+(c.receiptNo||c.receiptDate?'<div style="font-weight:700">'+_rvEsc(c.receiptNo||'—')+'</div><div style="font-size:11px;color:var(--text3)">'+(c.receiptDate?_rvDate(c.receiptDate):'')+'</div>':'—')+cgrBtn(c)+'</td>'
       +'<td style="max-width:300px;white-space:pre-wrap;word-break:break-word">'+(c.note?_rvEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</td>'
       +'<td style="text-align:right;font-weight:700;color:#3498db">'+_rvMoney(a.pay)+(c.collected>0?'<div style="font-size:10.5px;font-weight:600;color:var(--text3)">of '+_rvMoney(c.collected)+(c.payoutPct?' @ '+c.payoutPct+'%':'')+'</div>':'')+'</td>'
       +'<td style="text-align:right;font-weight:700;color:#f39c12">'+_rvMoney(a.giv)+'</td>'
@@ -21948,6 +21966,10 @@ function cgOpenModal(id){
   document.getElementById('cg-bucket').value=c?(c.bucket||''):'';
   document.getElementById('cg-collected').value=c&&c.collected?c.collected:'';
   document.getElementById('cg-pct').value=c?(c.payoutPct||''):_cgDefaultPct();
+  document.getElementById('cg-rcpt-file').value=''; _cgrPicked=[];
+  var nR=c&&c.hasReceipts?(parseInt(c.receiptCount,10)||1):0;
+  document.getElementById('cg-rcpt-preview').setAttribute('data-existing',nR?nR+' receipt file(s) already attached — new ones are added. Use the Attach button in the list to view or delete.':'');
+  cgrRenderPicked();
   cgSugHide();
   cgCalc();
   document.getElementById('cg-modal').style.display='flex';
@@ -21963,6 +21985,72 @@ function cgAutofill(){
     hits.forEach(function(o){ _cgFill(o,false); });
     toast('Details filled from '+hits.map(function(o){return o.src;}).join(' + '));
   }catch(e){}
+}
+/* ---------- Receipt attachments for cash entries: <finance>/cash_receipts/{entryId}/{fid} ---------- */
+var _cgrPicked=[], _cgrCache={}, _cgrId=null, _cgrQuickId=null;
+function cgrPickFiles(inp){
+  var fs=Array.prototype.slice.call(inp.files||[]); if(!fs.length) return;
+  var chain=Promise.resolve();
+  fs.forEach(function(f){ chain=chain.then(function(){ return rvProcessFile(f).then(function(r){ _cgrPicked.push(r); }).catch(function(e){ toast(f.name+': '+(e.message||'could not read'),'error'); }); }); });
+  chain.then(function(){ inp.value=''; cgrRenderPicked(); });
+}
+function cgrRenderPicked(){
+  var pv=document.getElementById('cg-rcpt-preview'), ex=pv.getAttribute('data-existing')||'';
+  pv.innerHTML=_cgrPicked.map(function(f,i){ return '<span style="display:inline-flex;align-items:center;gap:4px;background:var(--bg4);border:1px solid var(--border2);border-radius:20px;padding:3px 6px 3px 10px;margin:2px 4px 2px 0"><span class="material-icons-round" style="font-size:14px;color:var(--green)">'+(f.type==='pdf'?'picture_as_pdf':'image')+'</span>'+_rvEsc((f.name||'file').slice(0,26))+'<span class="material-icons-round" style="font-size:16px;cursor:pointer" onclick="cgrRemovePicked('+i+')">close</span></span>'; }).join('')
+    +(ex?'<div style="color:var(--text3);margin-top:4px">'+_rvEsc(ex)+'</div>':'');
+}
+function cgrRemovePicked(i){ _cgrPicked.splice(i,1); cgrRenderPicked(); }
+function cgrLoad(id){
+  if(_cgrCache[id]) return Promise.resolve(_cgrCache[id]);
+  return _rtdb.ref(_fbPath('cash_receipts/'+id)).once('value').then(function(s){
+    var v=s.val()||{}; var list=Object.keys(v).sort().map(function(k){ var o=v[k]||{}; o.fid=k; return o; });
+    _cgrCache[id]=list; return list;
+  });
+}
+function cgrSyncCount(id){ var n=(_cgrCache[id]||[]).length; return _cgRef.child(id).update({hasReceipts:n>0,receiptCount:n}); }
+function cgrOpen(id){
+  var c=_CG.find(function(x){return x.id===id;}); if(!c) return;
+  _cgrId=id;
+  document.getElementById('cg-rcpts-who').textContent=(c.person||'')+(c.customer?' · '+c.customer:'')+(c.receiptNo?' · Receipt '+c.receiptNo:'');
+  document.getElementById('cg-rcpts-list').innerHTML='<div style="color:var(--text3);font-size:13px">Loading…</div>';
+  document.getElementById('cg-rcpts-modal').style.display='flex';
+  cgrLoad(id).then(cgrRender).catch(function(e){ toast('Could not load — '+e.message,'error'); cgrClose(); });
+}
+function cgrClose(){ document.getElementById('cg-rcpts-modal').style.display='none'; _cgrId=null; }
+function cgrRender(){
+  var list=_cgrCache[_cgrId]||[], g=document.getElementById('cg-rcpts-list');
+  if(!list.length){ g.innerHTML='<div style="color:var(--text3);font-size:13px">No receipt attached. Click “Add more”.</div>'; return; }
+  g.innerHTML=list.map(function(f,i){
+    var thumb=f.type==='image'?'<img src="'+f.data+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--border2)">':'<span class="material-icons-round" style="color:#e74c3c">picture_as_pdf</span>';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border2);border-radius:var(--r2);margin-bottom:8px">'
+      +thumb+'<div style="flex:1;font-size:13px;word-break:break-all">'+_rvEsc(f.name||('Receipt '+(i+1)))+'</div>'
+      +'<button class="top-btn" style="padding:4px 10px" onclick="cgrOpenOne('+i+')">Open</button>'
+      +'<button class="top-btn" style="padding:4px 8px;color:var(--red);border-color:rgba(231,76,60,.3)" onclick="cgrDeleteOne('+i+')"><span class="material-icons-round mi" style="font-size:16px">delete</span></button></div>';
+  }).join('');
+}
+function cgrOpenOne(i){ var f=(_cgrCache[_cgrId]||[])[i]; if(!f) return; fetch(f.data).then(function(r){return r.blob();}).then(function(b){ window.open(URL.createObjectURL(b),'_blank'); }); }
+function cgrDeleteOne(i){
+  if(_blockIfViewOnly()) return;
+  var id=_cgrId, list=_cgrCache[id]||[], f=list[i]; if(!f||!confirm('Delete this receipt?')) return;
+  _rtdb.ref(_fbPath('cash_receipts/'+id+'/'+f.fid)).remove().then(function(){ list.splice(i,1); return cgrSyncCount(id); })
+    .then(function(){ cgrRender(); toast('Receipt deleted'); }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
+}
+function cgrAddMore(){ if(_blockIfViewOnly()) return; _cgrQuickId=_cgrId; var i=document.getElementById('cg-quick-rcpt'); i.value=''; i.click(); }
+function cgrQuickDone(inp){
+  var fs=Array.prototype.slice.call(inp.files||[]), id=_cgrQuickId; if(!fs.length||!id) return;
+  toast('Uploading '+fs.length+' receipt file(s)…','warning');
+  cgrLoad(id).then(function(list){
+    var chain=Promise.resolve(), ok=0;
+    fs.forEach(function(f,k){ chain=chain.then(function(){ return rvProcessFile(f).then(function(r){
+      var fid='r'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4);
+      return _rtdb.ref(_fbPath('cash_receipts/'+id+'/'+fid)).set({data:r.data,type:r.type,name:r.name}).then(function(){ list.push({fid:fid,data:r.data,type:r.type,name:r.name}); ok++; });
+    }).catch(function(e){ toast(f.name+': '+(e.message||'could not upload'),'error'); }); }); });
+    return chain.then(function(){ if(!ok) return; return cgrSyncCount(id).then(function(){ toast(ok+' receipt'+(ok>1?'s':'')+' attached'); if(_cgrId===id) cgrRender(); }); });
+  }).catch(function(e){ toast(e.message||'Could not attach','error'); });
+}
+function cgrBtn(c){
+  var n=c.hasReceipts?(parseInt(c.receiptCount,10)||1):0;
+  return '<div><span onclick="cgrOpen(\''+c.id+'\')" title="'+(n?'View / add receipts':'Attach receipts')+'" style="display:inline-flex;align-items:center;gap:3px;cursor:pointer;font-size:11.5px;font-weight:700;color:'+(n?'var(--green)':'var(--text3)')+'"><span class="material-icons-round" style="font-size:15px">attach_file</span>'+(n?(n+' file'+(n>1?'s':'')):'Attach')+'</span></div>';
 }
 /* typing in Customer Name / LAN shows matching people from allocation data + Seizure List (same search as Repo Vehicles) */
 var _cgSugEl=null, _cgSugItems=[], _cgSugIdx=-1, _cgSugT=null;
@@ -22024,10 +22112,18 @@ function cgSave(){
   if(!person){ toast('Enter who the money was given to','warning'); return; }
   if(!(pay>0) && !(giv>0)){ toast('Enter the payout and / or money given','warning'); return; }
   var fields={date:date, month:date.slice(0,7), person:person, payout:pay, given:giv, profit:pay-giv, note:_rvV('cg-note'), receiptNo:_rvV('cg-rcpt-no'), receiptDate:_rvV('cg-rcpt-date'), lan:_rvV('cg-lan'), customer:_rvV('cg-cust'), vehicle:_rvV('cg-veh'), model:_rvV('cg-model'), chassis:_rvV('cg-chassis'), engine:_rvV('cg-engine'), bucket:_rvV('cg-bucket'), collected:_rvN(_rvV('cg-collected')), payoutPct:_rvV('cg-pct')===''?'':_rvN(_rvV('cg-pct')), updatedAt:new Date().toISOString(), type:null, amount:null};
-  var id=_rvV('cg-id'), isNew=!id;
+  var id=_rvV('cg-id'), isNew=!id, existing=id?_CG.find(function(x){return x.id===id;}):null;
   if(isNew){ id='cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); fields.createdAt=new Date().toISOString(); fields.createdBy=_rvRole(); delete fields.type; delete fields.amount; }
+  var ops=[];
+  if(_cgrPicked.length){
+    var prevN=(existing&&existing.hasReceipts)?(parseInt(existing.receiptCount,10)||1):0;
+    fields.hasReceipts=true; fields.receiptCount=prevN+_cgrPicked.length;
+    _cgrPicked.forEach(function(f,k){ var fid='r'+Date.now().toString(36)+k+Math.random().toString(36).slice(2,4); ops.push(_rtdb.ref(_fbPath('cash_receipts/'+id+'/'+fid)).set({data:f.data,type:f.type,name:f.name})); });
+    delete _cgrCache[id];
+  }
+  ops.push(isNew?_cgRef.child(id).set(fields):_cgRef.child(id).update(fields));
   var btn=document.getElementById('cg-save-btn'); btn.disabled=true;
-  (isNew?_cgRef.child(id).set(fields):_cgRef.child(id).update(fields)).then(function(){
+  Promise.all(ops).then(function(){
     cgCloseModal(); toast(isNew?'Entry added':'Entry updated');
     try{ addAuditLog('LEDGER',(isNew?'Added':'Edited')+' cash entry — '+person+': payout '+_rvMoney(pay)+', given '+_rvMoney(giv)+', profit '+_cgSigned(pay-giv),_rvRole(),{id:id}); }catch(e){}
   }).catch(function(e){ toast('Could not save — '+e.message,'error'); }).then(function(){ btn.disabled=false; });
@@ -22035,9 +22131,9 @@ function cgSave(){
 function cgDelete(id){
   if(_blockIfViewOnly()) return;
   var c=_CG.find(function(x){return x.id===id;}); if(!c) return;
-  if(!confirm('Delete the cash entry for '+(c.person||'this person')+'?')) return;
-  _cgRef.child(id).remove().then(function(){
-    toast('Entry deleted');
+  if(!confirm('Delete the cash entry for '+(c.person||'this person')+'? Attached receipts will also be removed.')) return;
+  Promise.all([_cgRef.child(id).remove(), _rtdb.ref(_fbPath('cash_receipts/'+id)).remove()]).then(function(){
+    delete _cgrCache[id]; toast('Entry deleted');
     try{ addAuditLog('LEDGER','Deleted cash entry — '+(c.person||''),_rvRole(),{id:id}); }catch(e){}
   }).catch(function(e){ toast('Could not delete — '+e.message,'error'); });
 }
