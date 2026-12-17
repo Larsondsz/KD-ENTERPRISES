@@ -12323,7 +12323,7 @@ function showPage(name){
   if(name==='seizure-list') { if(typeof renderSeizureList==='function') renderSeizureList(); }
   if(name==='important') { renderImportant(); }
   if(name==='receipt-cases') { if(typeof renderReceiptCases==='function') renderReceiptCases(); }
-  if(name==='repo-vehicles') { if(typeof renderRepoVehicles==='function') renderRepoVehicles(); }
+  if(name==='repo-vehicles') { window._rvMonthInit=false; if(typeof renderRepoVehicles==='function') renderRepoVehicles(); }
   if(name==='cash-ledger') { if(typeof renderCashLedger==='function') renderCashLedger(); }
   if(name==='cibil') { if(typeof refreshCibilStats==='function') refreshCibilStats(); }
   if(name==='excel-report') { if(typeof _xrLoadFromFirebase==='function') _xrLoadFromFirebase(); }
@@ -21186,9 +21186,11 @@ function _rvFillSelect(id, values, labelFn, allLabel){
 function renderRepoVehicles(){
   var body=document.getElementById('rv-tbody'); if(!body) return;
   rvEnsureListener();
-  var months=Array.from(new Set(_RV.map(function(c){return c.month;}).filter(Boolean))).sort().reverse();
+  var _rvCur=_rvToday().slice(0,7);
+  var months=Array.from(new Set(_RV.map(function(c){return c.month;}).filter(Boolean).concat([_rvCur]))).sort().reverse();
   var buckets=Array.from(new Set(_RV.map(function(c){return String(c.bucket||'');}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true});});
   _rvFillSelect('rv-month',months,_rvMonthLabel,'All Months');
+  if(!window._rvMonthInit){ window._rvMonthInit=true; var _mSel=document.getElementById('rv-month'); if(_mSel) _mSel.value=_rvCur; }
   _rvFillSelect('rv-bucket',buckets,null,'All Buckets');
   var bys=Array.from(new Set(_RV.map(function(c){return (c.repoBy||'').trim();}).filter(Boolean))).sort();
   var dl=document.getElementById('rv-by-list'); if(dl) dl.innerHTML=bys.map(function(n){return '<option value="'+_rvEsc(n)+'">';}).join('');
@@ -21199,7 +21201,7 @@ function renderRepoVehicles(){
     var n=_RV.filter(function(c){return c.month===m;}).length;
     return '<button class="top-btn'+(curM===m?' accent':'')+'" style="padding:5px 12px;font-size:12px" onclick="rvSetMonth(\''+m+'\')">'+_rvMonthLabel(m)+' ('+n+')</button>';
   })).join('');
-  var all=_RV, rows=rvFiltered();
+  var all=rvFiltered(), rows=all;
   var repoN=all.filter(function(c){return (c.repoType||'repo')==='repo';}).length, outN=all.length-repoN;
   var tot=function(list,f){return list.reduce(function(s,c){return s+f(c);},0);};
   var card=function(label,val,color,icon){ return '<div class="stat-card"><div class="label"'+(color?' style="color:'+color+'"':'')+'>'+label+'</div><div class="value"'+(color?' style="color:'+color+'"':'')+'>'+val+'</div><span class="material-icons-round icon"'+(color?' style="color:'+color+'"':'')+'>'+icon+'</span></div>'; };
@@ -21210,7 +21212,7 @@ function renderRepoVehicles(){
     card('Amt To Receive',_rvMoney(tot(all,function(c){return _rvN(c.amtToReceive);})),'#3498db','request_quote')+
     card('Given To Recovery',_rvMoney(tot(all,function(c){return _rvN(c.givenToRecovery);})),'','send')+
     card('In Hand',_rvMoney(tot(all,_rvInHand)),'var(--red)','account_balance_wallet');
-  document.getElementById('rv-info').textContent=rows.length+' of '+all.length+' vehicles';
+  document.getElementById('rv-info').textContent=rows.length+' of '+_RV.length+' vehicles';
 
   if(!rows.length){
     body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3)">'+(all.length?'No vehicles match the filters':'No repossessed vehicles yet — click “Add Repo Vehicle”')+'</td></tr>';
@@ -21263,7 +21265,7 @@ function renderRepoVehicles(){
     +'<td style="text-align:right;color:var(--red)">'+_rvMoney(tot(rows,_rvInHand))+'</td><td></td></tr>';
 }
 function rvSetMonth(m){ var e=document.getElementById('rv-month'); if(e) e.value=m; renderRepoVehicles(); }
-function rvClearFilters(){ ['rv-q','rv-type','rv-month','rv-bucket','rv-by-f','rv-inhand-f'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); renderRepoVehicles(); }
+function rvClearFilters(){ ['rv-q','rv-type','rv-month','rv-bucket','rv-by-f','rv-inhand-f'].forEach(function(i){var e=document.getElementById(i); if(e) e.value='';}); window._rvMonthInit=false; renderRepoVehicles(); }
 
 /* ---------- form ---------- */
 function rvCalc(){ document.getElementById('rv-inhand').value=_rvMoney(_rvN(_rvV('rv-amt'))-_rvN(_rvV('rv-given'))); }
