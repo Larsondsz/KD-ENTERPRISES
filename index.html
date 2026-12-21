@@ -11135,7 +11135,7 @@ async function _dmpSubmit(){
       inp.focus();
     }
   }catch(e){
-    errEl.textContent = 'Error: '+e.message;
+    errEl.textContent = e.message === 'NET_TIMEOUT' ? 'Server se connect nahi ho raha. Network check karo.' : 'Error: '+e.message;
     errEl.style.display = 'block';
   }
   btn.disabled = false;
@@ -16146,23 +16146,44 @@ const _FINANCE_META = {
 let _fpmPendingKey = null;
 let _fpmVisPass = false;
 
+// Firebase once() never rejects while the server is unreachable, so give it a time limit
+function _fbReadTimed(path, ms){
+  return Promise.race([
+    _rtdb.ref(path).once('value'),
+    new Promise(function(_, reject){ setTimeout(function(){ reject(new Error('NET_TIMEOUT')); }, ms || 8000); })
+  ]);
+}
+let _fpmChecking = false;
+
 async function openFinanceWithPin(key){
   // Admin and Director bypass finance PIN (both have full view access)
   if(_currentUser && (_currentUser.role === 'admin' || _currentUser.role === 'director')){
     selectFinance(key);
     return;
   }
+  if(_fpmChecking) return;
+  _fpmChecking = true;
+  document.body.style.cursor = 'wait';
+  toast('Opening… server se connect ho raha hai', 'warning');
   // Check if a password is set for this finance
   try{
-    const snap = await _rtdb.ref(AUTH_PATH+'/finance_passwords/'+key+'/passwordHash').once('value');
+    const snap = await _fbReadTimed(AUTH_PATH+'/finance_passwords/'+key+'/passwordHash');
     if(!snap.val()){
       // No password set — open directly
       selectFinance(key);
       return;
     }
   }catch(e){
+    if(e.message === 'NET_TIMEOUT'){
+      // do not skip the password when the server cannot be reached
+      toast('Server se connect nahi ho raha. Internet / network check karo aur dobara click karo.', 'error');
+      return;
+    }
     selectFinance(key);
     return;
+  }finally{
+    _fpmChecking = false;
+    document.body.style.cursor = '';
   }
   // Show modal
   _fpmPendingKey = key;
@@ -16209,7 +16230,7 @@ async function _fpmSubmit(){
   btn.textContent = '...';
   try{
     const hash = await _hashPassword(pass);
-    const snap = await _rtdb.ref(AUTH_PATH+'/finance_passwords/'+_fpmPendingKey+'/passwordHash').once('value');
+    const snap = await _fbReadTimed(AUTH_PATH+'/finance_passwords/'+_fpmPendingKey+'/passwordHash');
     if(hash === snap.val()){
       const key = _fpmPendingKey;
       document.getElementById('finance-pin-modal').style.display = 'none';
@@ -16223,7 +16244,7 @@ async function _fpmSubmit(){
       inp.focus();
     }
   }catch(e){
-    errEl.textContent = 'Error: '+e.message;
+    errEl.textContent = e.message === 'NET_TIMEOUT' ? 'Server se connect nahi ho raha. Network check karo.' : 'Error: '+e.message;
     errEl.style.display = 'block';
   }
   btn.disabled = false;
