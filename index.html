@@ -10722,7 +10722,7 @@ function _fundLoanChanged(){
 // edit an existing funding record instead of creating a new one.
 // ---- Funding proof photos + Proof filter ----
 var kdProofOnly=false, kdProofs={}, kdProofChanged=false, kdProofReady=true;
-function kdRemark(f){ var t=String((f&&f.remarks)||'').trim(); return /^imported from /i.test(t)?'':t; }
+function kdRemark(f){ var t=String((f&&f.remarks)||'').trim(); return /^(imported from |bulk import\b)/i.test(t)?'':t; }
 function kdProofToggle(){
   kdProofOnly=!kdProofOnly;
   var b=document.getElementById('fpanel-proof-btn'); b.classList.toggle('accent',kdProofOnly);
