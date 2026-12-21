@@ -6049,6 +6049,148 @@ const _firebaseConfig = {
 };
 if (!firebase.apps.length) firebase.initializeApp(_firebaseConfig);
 const _rtdb = firebase.database();
+/* ===== OFFLINE MODE: local copy of data + pending changes, synced when net returns ===== */
+(function(){
+  var P=Object.getPrototypeOf(_rtdb.ref('x')), mem={}, queue=[], online=false, flushing=false, idb=null;
+  var oOn=P.on, oOnce=P.once, oTx=P.transaction;
+  var copy=function(v){ return v===undefined||v===null?null:JSON.parse(JSON.stringify(v)); };
+  var same=function(a,b){ return JSON.stringify(a)===JSON.stringify(b); };
+  var pathOf=function(r){ return decodeURIComponent(r.toString().replace(/^https?:\/\/[^\/]+\/?/,'')); };
+  var ready=new Promise(function(done){
+    try{
+      var q=indexedDB.open('kd_offline_v1',1);
+      q.onupgradeneeded=function(){ q.result.createObjectStore('kv'); };
+      q.onerror=function(){ done(); };
+      q.onsuccess=function(){
+        idb=q.result;
+        var c=idb.transaction('kv').objectStore('kv').openCursor();
+        c.onsuccess=function(){ var x=c.result; if(!x) return done();
+          if(x.key==='__queue') queue=x.value.concat(queue); else if(!(x.key in mem)) mem[x.key]=x.value; x.continue(); };
+        c.onerror=function(){ done(); };
+      };
+    }catch(e){ done(); }
+  });
+  function disk(k,v){ if(idb) try{ idb.transaction('kv','readwrite').objectStore('kv').put(v,k); }catch(e){} }
+  function dig(o,parts){ for(var i=0;i<parts.length;i++){ if(o===null||typeof o!=='object') return null; o=o[parts[i]]; } return o===undefined?null:o; }
+  function put(o,parts,v){ var r=o&&typeof o==='object'?copy(o):{}; r[parts[0]]=parts.length>1?put(r[parts[0]],parts.slice(1),v):v; return r; }
+  function read(p){
+    if(p in mem) return mem[p];
+    var a=p.split('/');
+    for(var i=a.length-1;i>0;i--){ var k=a.slice(0,i).join('/'); if(k in mem) return dig(mem[k],a.slice(i)); }
+    return undefined;
+  }
+  function store(p,v){
+    mem[p]=copy(v); disk(p,mem[p]);
+    Object.keys(mem).forEach(function(k){
+      if(p.indexOf(k+'/')===0){ mem[k]=put(mem[k],p.slice(k.length+1).split('/'),copy(v)); disk(k,mem[k]); }
+      else if(k.indexOf(p+'/')===0){ mem[k]=dig(mem[p],k.slice(p.length+1).split('/')); disk(k,mem[k]); }
+    });
+  }
+  /* three-way merge: keep other devices' changes, apply only what this device changed */
+  function idOf(x){ return x&&typeof x==='object'?(x.id||x._id||x.caseId||null):null; }
+  function merge(base,mine,server){
+    if(same(mine,base)) return copy(server);
+    if(same(server,base)||server===null||mine===null||typeof mine!=='object'||typeof server!=='object') return copy(mine);
+    if(Array.isArray(mine)&&Array.isArray(server)){
+      var b=Array.isArray(base)?base:[], all=b.concat(mine,server).filter(function(x){return x!==null;});
+      var byId=all.every(function(x){return idOf(x)!==null;});
+      var key=function(x){ return byId?String(idOf(x)):JSON.stringify(x); };
+      var map=function(l){ var m=new Map(); l.forEach(function(x){ if(x!==null) m.set(key(x),x); }); return m; };
+      var B=map(b), M=map(mine), S=map(server), out=[];
+      S.forEach(function(v,k){ if(M.has(k)) out.push(merge(B.get(k),M.get(k),v)); else if(!B.has(k)) out.push(v); });
+      M.forEach(function(v,k){ if(!S.has(k)&&(!B.has(k)||!same(B.get(k),v))) out.push(v); });
+      return out;
+    }
+    var res={};
+    Object.keys(Object.assign({},server,mine)).forEach(function(k){
+      var v=merge(base?base[k]:undefined, k in mine?mine[k]:null, k in server?server[k]:null);
+      if(v!==null) res[k]=v;
+    });
+    return res;
+  }
+  function overlay(p,v){
+    queue.forEach(function(q){
+      if(q.path===p) v=merge(q.base,q.mine,v);
+      else if(q.path.indexOf(p+'/')===0){ var a=q.path.slice(p.length+1).split('/'); v=put(v,a,merge(q.base,q.mine,dig(v,a))); }
+    });
+    return v;
+  }
+  function snap(v,key){
+    return { key:key, val:function(){return copy(v);}, exists:function(){return v!==null&&v!==undefined;},
+      child:function(c){return snap(dig(v,c.split('/')),c);}, numChildren:function(){return v&&typeof v==='object'?Object.keys(v).length:0;},
+      forEach:function(f){ return !!v&&typeof v==='object'&&Object.keys(v).some(function(k){return f(snap(v[k],k))===true;}); } };
+  }
+  function got(p,s){ var v=s.val(); store(p,overlay(p,v)); return snap(read(p),s.key); }
+
+  P.on=function(ev,cb,cancel,ctx){
+    var r=this, p=pathOf(r);
+    if(ev!=='value'||p.indexOf('.info')===0) return oOn.apply(r,arguments);
+    var served=false, dead=false;
+    var w=function(s){ served=true; cb.call(ctx,got(p,s)); };
+    oOn.call(r,'value',w,cancel);
+    ready.then(function(){ setTimeout(function(){ var v=read(p); if(!served&&v!==undefined) cb.call(ctx,snap(v,r.key)); },online?4000:800); });
+    return w;
+  };
+  P.once=function(ev){
+    var r=this, args=arguments, p=pathOf(r);
+    if(ev!=='value'||p.indexOf('.info')===0) return oOnce.apply(r,args);
+    var res=ready.then(function(){
+      return new Promise(function(ok,fail){
+        var done=false;
+        var local=function(){ var v=read(p); if(!done&&v!==undefined){ done=true; ok(snap(v,r.key)); } };
+        var t=setTimeout(local,online?5000:1500);
+        oOnce.call(r,'value').then(function(s){ clearTimeout(t); var x=got(p,s); if(!done){done=true;ok(x);} },
+          function(e){ clearTimeout(t); if(!done){done=true;fail(e);} });
+      });
+    });
+    if(typeof args[1]==='function') res.then(args[1]);
+    return res;
+  };
+  function write(p,v,cb){
+    return ready.then(function(){
+      var old=read(p), q=queue.filter(function(x){return x.path===p;}).pop();
+      if(q&&q===queue[queue.length-1]&&!q.busy) q.mine=copy(v);
+      else queue.push({path:p,base:copy(old),mine:copy(v),unknown:old===undefined});
+      store(p,v); disk('__queue',queue); badge(); flush();
+      if(cb) cb(null);
+    });
+  }
+  P.set=function(v,cb){ return write(pathOf(this),v,cb); };
+  P.remove=function(cb){ return write(pathOf(this),null,cb); };
+  P.update=function(o,cb){
+    var p=pathOf(this);
+    return Promise.all(Object.keys(o).map(function(k){ return write(p?p+'/'+k:k,o[k]); })).then(function(){ if(cb) cb(null); });
+  };
+  function flush(){
+    if(flushing||!online||!queue.length) return;
+    flushing=true;
+    var q=queue[0]; q.busy=true;
+    var ref=_rtdb.ref(q.path);
+    /* read the server first so the transaction starts from real data */
+    oOnce.call(ref,'value').then(function(){
+      return oTx.call(ref,function(server){
+        if(q.unknown&&server&&typeof server==='object'&&q.mine&&typeof q.mine==='object') return merge(null,q.mine,server);
+        return merge(q.base,q.mine,server);
+      },undefined,false);
+    }).then(function(){
+      queue.shift(); disk('__queue',queue); flushing=false; badge(); flush();
+    }).catch(function(e){
+      q.busy=false; flushing=false; badge('Sync error: '+e.message); setTimeout(flush,15000);
+    });
+  }
+  function badge(msg){
+    if(!document.body) return;
+    var d=document.getElementById('kd-off');
+    if(!d){ d=document.createElement('div'); d.id='kd-off'; d.style.cssText='position:fixed;left:8px;bottom:72px;z-index:99999;padding:6px 12px;border-radius:20px;font:600 12px sans-serif;color:#fff;pointer-events:none'; document.body.appendChild(d); }
+    var n=queue.length;
+    d.style.display=online&&!n&&!msg?'none':'block';
+    d.style.background=online&&!msg?'#15803d':'#b45309';
+    d.textContent=msg||(online?'Syncing '+n+'…':'Offline'+(n?' · '+n+' change phone mein saved':''));
+  }
+  oOn.call(_rtdb.ref('.info/connected'),'value',function(s){ online=!!s.val(); ready.then(function(){ badge(); flush(); }); });
+  if('serviceWorker' in navigator&&location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+
 
 // Active Firebase listeners — unsubscribed when switching finance
 let _fbListeners = {}; // { path: unsubscribeFn }
