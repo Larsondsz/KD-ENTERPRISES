@@ -4136,7 +4136,8 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <span class="material-icons-round mi" style="cursor:pointer;color:var(--text3)" onclick="closeFundingPendingModal()">close</span>
     </h3>
     <div id="fpanel-pending-modal-sub" style="font-size:12px;color:var(--text3);margin-bottom:14px">Funded customers with no payment received yet.</div>
-    <button type="button" onclick="downloadFundingCustomersExcel('pending')" style="align-self:flex-start;margin-bottom:12px;display:flex;align-items:center;gap:6px;background:#15803d;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer"><span class="material-icons-round mi" style="font-size:17px">download</span>Download Excel (Month Wise)</button>
+    <div style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="fpanel-pend-tab-month" onclick="openFundingPendingModal('month')" style="flex:1;border:1px solid #15803d;border-radius:8px;padding:8px;font-size:13px;font-weight:700;cursor:pointer">Month Wise</button><button type="button" id="fpanel-pend-tab-customer" onclick="openFundingPendingModal('customer')" style="flex:1;border:1px solid #15803d;border-radius:8px;padding:8px;font-size:13px;font-weight:700;cursor:pointer">Customer Wise</button></div>
+    <button type="button" onclick="downloadFundingCustomersExcel('pending')" style="align-self:flex-start;margin-bottom:12px;display:flex;align-items:center;gap:6px;background:#15803d;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer"><span class="material-icons-round mi" style="font-size:17px">download</span>Download Excel (Month + Customer Wise)</button>
     <div id="fpanel-pending-list" style="overflow-y:auto;flex:1"></div>
   </div>
 </div>
@@ -9343,7 +9344,31 @@ let _fpPendingRows = [];
 let _fpAdjust = [];   // extra / unlinked payments that reduce Balance Due
 let _fpBalance = 0;
 let _fpPendingScopeLabel = 'All Time';
-function openFundingPendingModal(){
+// Customer Wise: one row per customer name; EMI from funding entry, else from allocation
+function _fpPendingCustomerHtml(line, esc){
+  const recEmi = {};
+  getActiveRecords().forEach(r=>{ const l=getLoan(r), e=parseFloat(getEMI(r))||0; if(l&&e) recEmi[l]=e; });
+  const custs = {};
+  _fpPendingRows.forEach(r=>{
+    const key = r.name==='(name not recorded)' ? 'loan:'+r.loan : r.name.trim().replace(/\s+/g,' ').toLowerCase();
+    const c = custs[key] || (custs[key]={name:r.name, emis:{}, months:{}, bal:0});
+    const loan = r.loan||'-';
+    c.emis[loan] = c.emis[loan] || r.emi || recEmi[r.loan] || 0;
+    c.months[r.month] = (c.months[r.month]||0)+1;
+    c.bal += r.bal;
+  });
+  const short = m => m ? new Date(m+'-01T00:00:00').toLocaleDateString('en-IN',{month:'short',year:'2-digit'}) : 'No Month';
+  const cols = line+';grid-template-columns:1.6fr 1fr 1.6fr 1fr';
+  return `<div style="${cols};font-weight:700;background:#ddebf7;color:#000;position:sticky;top:0"><div>Customer Name</div><div>EMI Amt</div><div>Pending Months</div><div>Total</div></div>`
+    + Object.values(custs).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
+      const emis = [...new Set(Object.values(c.emis).filter(Boolean))].map(fmt).join(', ') || '—';
+      const ms = Object.keys(c.months).sort();
+      return `<div style="${cols}"><div><b>${esc(c.name)}</b></div><div>${emis}</div><div><b>${ms.length}</b><br><small>${ms.map(m=>short(m)+(c.months[m]>1?' ×'+c.months[m]:'')).join(', ')}</small></div><div style="font-weight:700;color:var(--gold)">${fmt(c.bal)}</div></div>`;
+    }).join('');
+}
+function openFundingPendingModal(view='month'){
+  ['month','customer'].forEach(v=>{ const b=document.getElementById('fpanel-pend-tab-'+v); b.style.background=v===view?'#15803d':'transparent'; b.style.color=v===view?'#fff':'#15803d'; });
+  document.getElementById('fpanel-pending-list').scrollTop = 0;
   const total = a => fmt(a.reduce((s,r)=>s+r.bal,0));
   const esc = v => String(v).replace(/</g,'&lt;');
   const months = {};
@@ -9358,6 +9383,7 @@ function openFundingPendingModal(){
       <div style="${line};font-weight:700"><div>Customer / Loan</div><div>Funded</div><div>Received</div><div>Baaki</div></div>`
       + list.map(r=>`<div style="${line}"><div><b>${esc(r.name)}</b><br><small>${esc(r.loan)}</small></div><div>${fmt(r.funded)}</div><div>${fmt(r.rec)}</div><div style="font-weight:700;color:var(--gold)">${fmt(r.bal)}</div></div>`).join('');
   }).join('') || '<div style="padding:20px;text-align:center">Kuch pending nahi hai.</div>';
+  if(view==='customer' && _fpPendingRows.length) document.getElementById('fpanel-pending-list').innerHTML = _fpPendingCustomerHtml(line, esc);
   if(_fpAdjust.length){
     const row = (l,v,bold)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 8px;font-size:12.5px;color:var(--text);font-weight:${bold?700:400}"><span>${esc(l)}</span><span>${v}</span></div>`;
     document.getElementById('fpanel-pending-list').innerHTML += '<div style="margin-top:14px;border-top:2px solid var(--border)">'
@@ -9891,7 +9917,7 @@ function renderFundingPanel(){
   // ---- Pending — every funding entry that still has balance due
   _fpPendingRows = scopeFundings.map(f=>{
     const amt = parseFloat(f.amount)||0, rec = (f.receipts||[]).reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
-    return { loan:f.loan||'', name:f.customer || getFundingCustomerName(f.loan) || '(name not recorded)', month:_fundMonth(f)||'', funded:amt, rec, bal:Math.max(0,amt-rec) };
+    return { loan:f.loan||'', name:f.customer || getFundingCustomerName(f.loan) || '(name not recorded)', month:_fundMonth(f)||'', emi:parseFloat(f.emi)||0, funded:amt, rec, bal:Math.max(0,amt-rec) };
   }).filter(r=>r.bal>0);
   _fpPendingScopeLabel = scopeLabel;
   _fpBalance = scopeBalance;
