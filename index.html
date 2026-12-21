@@ -3858,6 +3858,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
       <input type="text" class="pill-input" id="fpanel-search-amt" inputmode="decimal" placeholder="Funded / EMI amt (e.g. 2988 or 2000-3000)" oninput="renderFundingPanel()" style="min-width:210px">
     </div>
     <button type="button" class="top-btn fp-filter-toggle" onclick="document.getElementById('page-funding-panel').classList.toggle('fp-f-open')"><span class="material-icons-round mi">tune</span><span class="fp-ft-lbl">More filters</span><span class="material-icons-round mi fp-ft-arrow">expand_more</span></button>
+    <button type="button" class="top-btn" id="fpanel-proof-btn" onclick="kdProofToggle()" title="Sirf remark ya photo wale cases">📎 Proof</button>
     <select class="filter-select" id="fpanel-month-filter" onchange="renderFundingPanel()"><option value="">All Months</option></select>
     <div class="ms-dd" id="fpanel-inname-dd" style="position:relative">
       <button type="button" class="filter-select" id="fpanel-inname-btn" onclick="fpToggleInNameDD(event)" title="Filter by funded-in-name" style="display:flex;align-items:center;gap:8px;min-width:180px;justify-content:space-between">
@@ -5842,6 +5843,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
             <button type="button" class="ta-tool-btn ai-rephrase-btn" onclick="rephraseWithAI('fund-remarks',this)" title="Rephrase with AI"><span class="material-icons-round mi">auto_fix_high</span>AI</button>
           </div>
         </div>
+      </div>
+    <div class="action-modal-field" style="grid-column:span 2">
+        <label>Proof Photos</label>
+        <input type="file" id="fund-proof" accept="image/*" multiple onchange="kdProofPick(this)">
+        <div id="fund-proof-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
       </div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px">
@@ -9775,6 +9781,7 @@ function renderFundingPanel(){
   if(qInName.length) all.forEach(f=>{ if(qInName.includes(_fpInKey(f))) _inNameCustomers.add(_custKey(f)); });
 
   let filtered = all.filter(f=>{
+    if(kdProofOnly && !kdRemark(f) && !f.proofCount) return false;
     const name = (f.customer || getFundingCustomerName(f.loan) || '').toLowerCase();
     if(qCustomer && !_fpNameMatch(name, qCustomer)) return false;
     if(qLoan && !(f.loan||'').toLowerCase().includes(qLoan)) return false;
@@ -9967,7 +9974,7 @@ function renderFundingPanel(){
       const nk = (name||'').trim().toLowerCase();
       const dupN = _fpNameCounts[nk]||0;
       const nameEsc = String(name).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
-      const meta = [f.bank?E(f.bank):'', f.remarks?E(f.remarks):''].filter(Boolean).join(' · ');
+      const meta = [f.bank?E(f.bank):'', kdRemark(f)?E(kdRemark(f)):'', f.proofCount?'📷 '+f.proofCount+' proof':''].filter(Boolean).join(' · ');
       const main = `<tr class="fp-r fp-${state}">
         <td class="ctr fp-muted" style="width:44px">${i+1}</td>
         <td>
@@ -10713,6 +10720,55 @@ function _fundLoanChanged(){
 // loan: prefill loan number (pass '' to add a brand-new funding entry from the
 // Funding Panel with no pre-selected loan). Pass an entry id as the 3rd arg to
 // edit an existing funding record instead of creating a new one.
+// ---- Funding proof photos + Proof filter ----
+var kdProofOnly=false, kdProofs={}, kdProofChanged=false, kdProofReady=true;
+function kdRemark(f){ var t=String((f&&f.remarks)||'').trim(); return /^imported from /i.test(t)?'':t; }
+function kdProofToggle(){
+  kdProofOnly=!kdProofOnly;
+  var b=document.getElementById('fpanel-proof-btn'); b.classList.toggle('accent',kdProofOnly);
+  renderFundingPanel();
+}
+function kdProofDraw(){
+  var box=document.getElementById('fund-proof-list'); box.textContent=kdProofReady?'':'Photos load ho rahi hain…';
+  Object.keys(kdProofs).forEach(function(id){
+    var w=document.createElement('div'); w.style.cssText='position:relative';
+    var im=document.createElement('img'); im.src=kdProofs[id]; im.style.cssText='width:80px;height:80px;object-fit:cover;border-radius:8px;cursor:pointer';
+    im.onclick=function(){ var o=document.createElement('div'); o.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center';
+      var big=new Image(); big.src=im.src; big.style.cssText='max-width:95%;max-height:95%'; o.appendChild(big); o.onclick=function(){o.remove();}; document.body.appendChild(o); };
+    var x=document.createElement('button'); x.type='button'; x.textContent='×'; x.style.cssText='position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#dc2626;color:#fff;cursor:pointer';
+    x.onclick=function(){ delete kdProofs[id]; kdProofChanged=true; kdProofDraw(); };
+    w.appendChild(im); w.appendChild(x); box.appendChild(w);
+  });
+}
+var kdProofToken=0;
+function kdProofLoad(entry){
+  var t=++kdProofToken; kdProofs={}; kdProofChanged=false; kdProofReady=!(entry&&entry.proofCount);
+  document.getElementById('fund-proof').value=''; kdProofDraw();
+  if(kdProofReady) return;
+  _rtdb.ref(_fbPath('fund_proofs/'+entry.id)).once('value').then(function(s){
+    if(t!==kdProofToken) return; kdProofs=Object.assign({},s.val()||{},kdProofs); kdProofReady=true; kdProofDraw();
+  }).catch(function(){ toast('Photos load nahi hui','error'); });
+}
+function kdProofPick(inp){
+  if(!kdProofReady){ toast('Purani photos load hone do','warning'); inp.value=''; return; }
+  Array.from(inp.files).forEach(function(file){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){
+      var k=Math.min(1,1000/Math.max(img.width,img.height)), c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url); kdProofs['p'+Date.now()+Math.random().toString(36).slice(2,6)]=c.toDataURL('image/jpeg',0.6); kdProofChanged=true; kdProofDraw();
+    };
+    img.onerror=function(){ toast('Ye image read nahi hui','error'); };
+    img.src=url;
+  });
+  inp.value='';
+}
+async function kdProofSave(entry){
+  if(!kdProofChanged) return;
+  entry.proofCount=Object.keys(kdProofs).length;
+  try{ await _rtdb.ref(_fbPath('fund_proofs/'+entry.id)).set(entry.proofCount?kdProofs:null); kdProofChanged=false; }
+  catch(e){ toast('Photo save nahi hui: '+e.message,'error'); }
+}
 function openFundingModal(loan, editId){
   const idField = document.getElementById('fund-id');
   const titleEl = document.getElementById('fund-modal-title');
@@ -10729,7 +10785,8 @@ function openFundingModal(loan, editId){
     document.getElementById('fund-amount').value = entry.amount || '';
     document.getElementById('fund-bank').value = entry.bank || '';
     document.getElementById('fund-inname').value = entry.inName || '';
-    document.getElementById('fund-remarks').value = entry.remarks || '';
+    document.getElementById('fund-remarks').value = kdRemark(entry);
+    kdProofLoad(entry);
     if(monthEl) monthEl.value = _fundMonth(entry);
   } else {
     idField.value = '';
@@ -10741,6 +10798,7 @@ function openFundingModal(loan, editId){
     document.getElementById('fund-bank').value = '';
     document.getElementById('fund-inname').value = '';
     document.getElementById('fund-remarks').value = '';
+    kdProofLoad(null);
     if(monthEl) monthEl.value = new Date().toISOString().slice(0,7);
   }
   document.getElementById('funding-modal').style.display = 'flex';
@@ -10784,6 +10842,7 @@ async function saveFunding(){
     entry.date = date;
     entry.month = month;
     entry.remarks = remarks;
+    await kdProofSave(entry);
     entry.editedTs = new Date().toISOString();
     await saveToIDB();
     closeFundingModal();
@@ -10809,6 +10868,7 @@ async function saveFunding(){
     editedTs: null,
     receipts: [], // amounts received against this specific entry — {id, amount, date, note, ts}
   };
+  await kdProofSave(entry);
   DB.fundings.push(entry);
   syncEntryToExcel('fundings', [entry.date, entry.month, entry.loan, entry.customer, entry.amount, entry.bank, entry.inName, entry.remarks]);
   await saveToIDB();
@@ -11029,7 +11089,7 @@ async function confirmFundingImport(){
         emi: row.emi || '',
         date,
         month,
-        remarks: `Imported from ${_fpImportFileName}`,
+        remarks: '',
         ts: new Date().toISOString(),
         editedTs: null,
         receipts: [],
