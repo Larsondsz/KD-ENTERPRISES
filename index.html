@@ -9732,7 +9732,9 @@ async function downloadFundingExcel(){
 function renderFundingPanel(){
   const histEl = document.getElementById('fpanel-history');
   if(!histEl) return; // page not in DOM yet
-  const all = DB.fundings || [];
+  const _hidden = _fpHiddenMonths();
+  const all = (DB.fundings || []).filter(f=>!_hidden.includes(_fundMonth(f)));
+  _fpRenderHiddenBar(_hidden);
 
   // Populate month filter (preserve current selection)
   const monthSel = document.getElementById('fpanel-month-filter');
@@ -9833,7 +9835,7 @@ function renderFundingPanel(){
   const hasAnyFilter = !!(qCustomer || qLoan || qAmt || qMonth || qInName.length || qPaid || qFrom || qTo);
   const overallTotal = all.reduce((s,f)=>s+(parseFloat(f.amount)||0),0);
   document.getElementById('fpanel-total-overall').textContent = fmt(overallTotal);
-  document.getElementById('fpanel-total-overall-sub').textContent = all.length + ' entries · all-time';
+  document.getElementById('fpanel-total-overall-sub').textContent = all.length + ' entries · ' + (_hidden.length ? 'hidden months not counted' : 'all-time');
 
   const monthLabelEl = document.getElementById('fpanel-total-month-label');
   const monthTotalEl = document.getElementById('fpanel-total-month');
@@ -9864,7 +9866,7 @@ function renderFundingPanel(){
   const scopeFunded = scopeFundings.reduce((s,f)=>s+(parseFloat(f.amount)||0),0);
   const scopeReceiptsReceived = scopeFundings.reduce((s,f)=>s+((f.receipts||[]).reduce((rs,r)=>rs+(parseFloat(r.amount)||0),0)),0);
   const scopeManualDeducted = (DB.fundingPool.log||[])
-    .filter(e=>e.type==='deduct')
+    .filter(e=>e.type==='deduct' && !_hidden.includes(e.month||(e.ts?new Date(e.ts).toISOString().slice(0,7):'')))
     .filter(e=> qMonth ? (e.month||(e.ts?new Date(e.ts).toISOString().slice(0,7):''))===qMonth : true)
     .reduce((s,e)=>s+(parseFloat(e.amount)||0),0);
   const scopeReceived = scopeReceiptsReceived + scopeManualDeducted;
@@ -10032,7 +10034,7 @@ function renderFundingPanel(){
     }).join('');
     return `<div class="fp-month-card">
       <div class="fp-month-bar">
-        <div class="mname">${label}<small>${entries.length} entr${entries.length===1?'y':'ies'} · ${paidN} paid</small>${m==='Undated'?'':_fpAssignChip(m)}</div>
+        <div class="mname">${label}<small>${entries.length} entr${entries.length===1?'y':'ies'} · ${paidN} paid</small>${m==='Undated'?'':_fpAssignChip(m)+_fpHideChip(m)+_fpDeleteChip(m)}</div>
         <div class="fp-month-stats">
           <div>Funded<b>${fmt(monthTotal)}</b></div>
           <div>Received<b class="g">${fmt(monthRecv)}</b></div>
@@ -10059,6 +10061,64 @@ function _fpAssignChip(m){
     ? '<span class="fp-assign on" onclick="fpAssignMonth(\''+m+'\')" title="Assigned to '+E(a.name)+' — click to change"><span class="material-icons-round mi">person</span>'+E(a.name)+'</span>'
     : '<span class="fp-assign" onclick="fpAssignMonth(\''+m+'\')" title="Put this whole month on a staff member"><span class="material-icons-round mi">person_add</span>Assign to staff</span>';
 }
+// ===== Funding Panel: hide / show months (remembered in this browser, per workspace; data is not changed) =====
+function _fpHiddenKey(){ return 'fpHiddenMonths_'+(window.ACTIVE_DB||''); }
+function _fpHiddenMonths(){
+  try{ const v=JSON.parse(localStorage.getItem(_fpHiddenKey())||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; }
+}
+function _fpSetHidden(list){
+  try{ localStorage.setItem(_fpHiddenKey(), JSON.stringify(list)); }catch(e){ toast('Could not save hidden months in this browser','error'); }
+  const sel=document.getElementById('fpanel-month-filter');
+  if(sel && list.includes(sel.value)) sel.value='';
+  renderFundingPanel();
+}
+function fpHideMonth(m){ _fpSetHidden([...new Set([..._fpHiddenMonths(), m])]); }
+function fpShowMonth(m){ _fpSetHidden(m ? _fpHiddenMonths().filter(x=>x!==m) : []); }
+function _fpHideChip(m){
+  return '<span class="fp-assign" style="margin-left:6px" onclick="fpHideMonth(\''+m+'\')" title="Hide this month from the Funding Panel"><span class="material-icons-round mi">visibility_off</span>Hide month</span>';
+}
+function _fpRenderHiddenBar(hidden){
+  const hist=document.getElementById('fpanel-history');
+  let bar=document.getElementById('fp-hidden-bar');
+  if(!bar){
+    bar=document.createElement('div');
+    bar.id='fp-hidden-bar';
+    hist.parentNode.insertBefore(bar, hist);
+  }
+  bar.style.cssText='display:'+(hidden.length?'flex':'none')+';flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;font-size:12.5px;color:var(--text3)';
+  bar.innerHTML='Hidden months (click to show):'+[...hidden].sort().reverse().map(m=>
+    '<span class="fp-assign" onclick="fpShowMonth(\''+m+'\')"><span class="material-icons-round mi">visibility</span>'+new Date(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</span>').join('')
+    +'<span class="fp-assign" onclick="fpShowMonth()">Show all</span>';
+}
+
+// ===== Funding Panel: delete a whole month (same password as Funding Pool "Delete Month") =====
+function _fpDeleteChip(m){
+  return '<span class="fp-assign" style="color:#dc2626;border-color:#fca5a5;margin-left:6px" onclick="fpPanelDeleteMonth(\''+m+'\')" title="Delete all entries of this month"><span class="material-icons-round mi">delete</span>Delete month</span>';
+}
+async function fpPanelDeleteMonth(m){
+  if(_blockIfViewOnly()) return;
+  await openDeleteMonthPin();
+  window._dmpPanelMonth = m;
+}
+async function _fpPanelDeleteMonthConfirmed(m){
+  if(_blockIfViewOnly() || !window.ACTIVE_DB) return;
+  const label = new Date(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const doomed = (DB.fundings||[]).filter(f=>_fundMonth(f)===m);
+  if(!doomed.length){ toast('No funding entries found for '+label,'warning'); return; }
+  const receipts = doomed.reduce((n,f)=>n+Object.values(f.receipts||{}).length,0);
+  if(!confirm('Delete ALL '+doomed.length+' funding entries of '+label+(receipts?' and their '+receipts+' recorded payment(s)':'')+'?\n\nThis includes entries hidden by your current filters and cannot be undone.')) return;
+  DB.fundings = (DB.fundings||[]).filter(f=>_fundMonth(f)!==m);
+  if(DB.fundMonthStaff) delete DB.fundMonthStaff[m];
+  const sel = document.getElementById('fpanel-month-filter');
+  if(sel && sel.value===m) sel.value = '';
+  await _fbSaveFundingsOnly();
+  await _fpSaveMonthStaff();
+  renderRecordTable();
+  renderFundingPool();
+  renderFundingPanel();
+  toast(label+': '+doomed.length+' funding entries deleted','success');
+}
+
 let _fpAssignMonthKey = '';
 async function fpAssignMonth(m){
   if(typeof _blockIfViewOnly==='function' && _blockIfViewOnly()) return;
@@ -11052,8 +11112,8 @@ function _fpImportApplyMap(){
       if(amount===null || amount<=0){ skippedNoAmount++; return; }
       const emi = cols.emi ? num(r[cols.emi]) : null;
       const row = {loan, name:get(r,cols.name), inName:get(r,cols.inName), amount, emi:(emi&&emi>0)?emi:null, _key:_normLoan(loan)};
-      const idx = rows.findIndex(x=>x._key===row._key);
-      if(idx>=0){ dupInFile++; rows[idx]=row; } else rows.push(row);
+      if(rows.some(x=>x._key===row._key)) dupInFile++;
+      rows.push(row); // every row counts, even a repeated loan number
     });
   }
   _fpImportRows = rows;
@@ -11067,7 +11127,7 @@ function _fpImportApplyMap(){
   const parts = [`${rows.length} valid rows detected`];
   if(skippedNoLoan) parts.push(`${skippedNoLoan} skipped (no loan number)`);
   if(skippedNoAmount) parts.push(`${skippedNoAmount} skipped (no/invalid funded amount)`);
-  if(dupInFile) parts.push(`${dupInFile} duplicate loan(s) in file — last row kept`);
+  if(dupInFile) parts.push(`${dupInFile} repeated loan row(s) — all counted`);
   sum.textContent = parts.join(' · ') + '. Preview below — pick a month and confirm to sync.';
   const esc = t => String(t||'').replace(/</g,'&lt;');
   const grid = 'display:grid;grid-template-columns:1.2fr 1.3fr 1fr 0.9fr 0.8fr;gap:8px;';
@@ -11094,11 +11154,19 @@ async function confirmFundingImport(){
   const date = month + '-01';
   const batchId = 'FIMP-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,5).toUpperCase();
   let added=0, alreadyExists=0;
+  // Match file rows to saved entries one-to-one (same amount first), so a loan listed twice
+  // gives two entries, and importing the same file again adds nothing.
+  const free = (DB.fundings||[]).filter(f=>_fundMonth(f)===month);
+  const matched = new Map();
+  [true,false].forEach(sameAmount=>_fpImportRows.forEach(row=>{
+    if(matched.has(row)) return;
+    const i = free.findIndex(f=>_normLoan(f.loan)===row._key && (!sameAmount || parseFloat(f.amount)===row.amount));
+    if(i>=0) matched.set(row, free.splice(i,1)[0]);
+  }));
   _fpImportRows.forEach(row=>{
-    const key = row._key;
-    const existing = (DB.fundings||[]).find(f=>_normLoan(f.loan)===key && _fundMonth(f)===month);
+    const existing = matched.get(row);
     if(existing){
-      // Already funded for this loan+month — leave the amount exactly as it is,
+      // This row is already saved for this month — leave the amount exactly as it is,
       // never overwrite what's already recorded. Only fill in a missing name.
       alreadyExists++;
       if(!existing.customer && row.name) existing.customer = row.name;
@@ -11342,6 +11410,7 @@ async function _ensureDeleteMonthPassword(){
 
 let _dmpVisPass = false;
 async function openDeleteMonthPin(){
+  window._dmpPanelMonth = '';
   await _ensureDeleteMonthPassword();
   _dmpVisPass = false;
   const inp = document.getElementById('dmp-input');
@@ -11383,7 +11452,10 @@ async function _dmpSubmit(){
     if(hash === snap.val()){
       document.getElementById('delete-month-pin-modal').style.display = 'none';
       inp.value = '';
-      await _fpDeleteMonthConfirmed();
+      const pm = window._dmpPanelMonth;
+      window._dmpPanelMonth = '';
+      if(pm) await _fpPanelDeleteMonthConfirmed(pm);
+      else await _fpDeleteMonthConfirmed();
     } else {
       errEl.textContent = 'Incorrect password. Try again.';
       errEl.style.display = 'block';
@@ -13262,7 +13334,7 @@ const STAFF_HIDE_FN = [
   'adminFingerprintRegister','adminFingerprintRemove','adminChangePassword','adminSetDeleteMonthPassword','adminSetFinancePassword','adminSendBroadcast','adminClearBroadcast','adminSaveAbSettings',
   'confirmCustomFinance','toggleCustomBox','deleteCustomFinance',
   // funding panel, receipt cases, repo vehicles, cash ledger
-  'saveFPEntry','deleteFPEntry','fpAttachProof','fpDeleteMonth','confirmFundingImport','openFundingImportModal','deleteJune2026FundingBatch',
+  'saveFPEntry','deleteFPEntry','fpAttachProof','fpDeleteMonth','fpPanelDeleteMonth','confirmFundingImport','openFundingImportModal','deleteJune2026FundingBatch',
   'openFundingPaidModal','downloadFundingExcel','downloadFundingCustomersExcel','downloadFilteredFundingReport','openFundingExportModal',
   'saveReceipt','deleteReceipt','openReceiptModal','rcOpenModal','rcSave','rcDelete','rcOpenImport','rcImportConfirm','rcAskCollect','rcSetStatus',
   'rcPushOpen','rcBulkCollect','rcDownloadExcel','rcQuickAttach','rcFilesAddMore','rcDeleteOneFile',
