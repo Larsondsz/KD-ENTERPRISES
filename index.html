@@ -9253,6 +9253,93 @@ function closeFundingPaidModal(){
 document.getElementById('fpanel-paid-modal').addEventListener('click',e=>{
   if(e.target===document.getElementById('fpanel-paid-modal')) closeFundingPaidModal();
 });
+// ---- Customer mobile lookup for the Paid / Pending Excel: searches the whole CWC data ----
+function _fpNums(v){
+  if(v==null) return [];
+  if(typeof v==='object') return Object.values(v).flatMap(_fpNums);
+  return String(v).split(/[\/,;|&\n]|\bor\b/i).map(p=>{
+    let d = p.replace(/\.0+\s*$/,'').replace(/\D/g,'');
+    if(d.length===12 && d.startsWith('91')) d = d.slice(2);
+    if(d.length===11 && d.startsWith('0')) d = d.slice(1);
+    return d;
+  }).flatMap(d=> d.length===20 ? [d.slice(0,10),d.slice(10)] : [d]).filter(d=>/^[6-9]\d{9}$/.test(d));
+}
+function _fpWords(n){
+  return String(n||'').toUpperCase().replace(/[^A-Z\u0900-\u097F ]/g,' ').split(/\s+/)
+    .filter(w=>w && !/^(MR|MRS|MS|MISS|SHRI|SMT|SHRIMATI|KUMARI|DR)$/.test(w));
+}
+function _fpMobileIndex(){
+  const loans = new Map(), full = new Map(), short = new Map();
+  const put = (map,k,hit) => { if(!k) return; if(!map.has(k)) map.set(k,[]); map.get(k).push(hit); };
+  const lk = l => { const s = String(l||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return s.startsWith('POOL') ? '' : s; };
+  const nameKey = /^(custfixed|customer|customername|custname|customerfirstname|borrowername|applicantname|hirername|partyname|name)$/;
+  const loanKey = /^(loanfixed|loan|loanno|loannno|loannumber|loanac|loanacno|loanaccountno|loanaccountnumber|accountno|contractno|agreementno)$/;
+  const phoneKey = /mobile|^mob|phone|contact(no|num|\d|$)|customercontact|customernum|custno|whatsapp/;
+  // numbers that belong to someone other than the customer are ignored
+  const others = /agent|dealer|staff|executive|ref|guarant|coborrow|coapp|sorted|emp|collector|officer|manager|yard|bank|fos/;
+  function add(loan,name,nums,source){
+    nums = [...new Set(nums)]; if(!nums.length) return;
+    const w = _fpWords(name), hit = { nums, source, who: w.slice().sort().join(' ') };
+    put(loans, lk(loan), hit);
+    if(w.length>1){ put(full, hit.who, hit); put(short, w[0]+' '+w[w.length-1], hit); }
+  }
+  function walk(node,source,key){
+    if(!node || typeof node!=='object') return;
+    let name='', loan='', nums=[];
+    for(const [k,v] of Object.entries(node)){
+      const n = k.toLowerCase().replace(/__\d+__/g,'').replace(/[^a-z0-9]/g,'');
+      if(phoneKey.test(n) && !others.test(n)) nums.push(..._fpNums(v));
+      else if(v && typeof v==='object') walk(v,source,k);
+      else if(!name && nameKey.test(n)) name = v;
+      else if(!loan && loanKey.test(n)) loan = v;
+      else if(n==='note' && key!=='notes'){       // funding note: "Name · mobile · vehicle"
+        const p = String(v).split('·').map(s=>s.trim());
+        if(p.length>1){ name = name || p[0]; nums.push(..._fpNums(p[1])); }
+      }
+    }
+    add(loan || (/\d{5}/.test(key||'') ? key : ''), name, nums, source);
+  }
+  return {
+    add, walk,
+    find(loan,name){
+      const w = _fpWords(name), who = w.slice().sort().join(' ');
+      let hits = loans.get(lk(loan)), how = 'Loan number';
+      if(!hits && w.length>1){ hits = full.get(who); how = 'Full name'; }
+      if(!hits && w.length>1){ hits = short.get(w[0]+' '+w[w.length-1]); how = 'First + last name - please verify'; }
+      if(!hits) return { mobile:'', other:'', how:'Not found' };
+      const nums = [...new Set(hits.flatMap(h=>h.nums))];
+      if(how!=='Loan number' && nums.length>1) how += ' (more than one number - please verify)';
+      return { mobile:nums[0], other:nums.slice(1).join(', '), how:how+' ('+hits[0].source+')' };
+    }
+  };
+}
+async function _fpBuildMobileIndex(){
+  const ix = _fpMobileIndex(), failed = [];
+  const fromRecords = (list,source) => Object.values(list||{}).forEach(r=>{
+    if(!r) return;
+    ix.add(getLoan(r), getCust(r), _fpNums(getMobile(r)), source);
+    ix.walk(r, source);
+  });
+  fromRecords(DB.records, 'Accounts');
+  ix.walk(DB.fundings, 'Funding entry');
+  ix.walk(DB.recordMeta, 'Case details');
+  let cwc = 'kd_rms_cwc';
+  try{ cwc = FINANCES.CWC.db || cwc; }catch(e){}
+  const sources = [
+    [cwc+'/records','CWC accounts'], [cwc+'/meta','CWC case data'], [cwc+'/seizure_list','CWC seizure list'],
+    [cwc+'/repo_vehicles','CWC repo vehicles'], [cwc+'/receipt_cases','CWC receipt cases'],
+    ['kd_excel_report_global/data/rows','Excel Report'], ['kd_cibil/records','CIBIL']
+  ];
+  const results = await Promise.allSettled(sources.map(s=>_fbReadTimed(s[0], 30000)));
+  results.forEach((res,i)=>{            // added in the order above, so CWC accounts come first
+    const [path,label] = sources[i];
+    if(res.status!=='fulfilled'){ failed.push(label); return; }
+    const val = res.value.val();
+    if(path===cwc+'/records') fromRecords(val, label); else ix.walk(val, label);
+  });
+  ix.failed = failed;
+  return ix;
+}
 // ---- Paid / Pending list → Excel: every funding entry, month-wise, with totals ----
 async function downloadFundingCustomersExcel(kind){
   if(typeof XLSX==='undefined'){ toast('Excel library not loaded — check internet connection','error'); return; }
@@ -9263,6 +9350,8 @@ async function downloadFundingCustomersExcel(kind){
   const keys = new Set(_fpPaidRows.map(r=>r.loan || ('__nolean_'+r.name)));
   const mLabel = m => m ? new Date(m+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}) : 'No Month';
   const dmy = d => { if(!d) return ''; const p=String(d).slice(0,10).split('-'); return p.length===3 ? p[2]+'-'+p[1]+'-'+p[0] : d; };
+  toast('Searching CWC data for mobile numbers…','success');
+  const mobiles = await _fpBuildMobileIndex();
   const rows = _fpScopeFundings.filter(f=>kind==='pending' || keys.has(keyOf(f))).map(f=>{
     const rcs = f.receipts||[];
     const amt = num(f.amount), rec = rcs.reduce((s,r)=>s+num(r.amount),0);
@@ -9272,21 +9361,22 @@ async function downloadFundingCustomersExcel(kind){
   });
   if(kind==='pending') rows.splice(0, rows.length, ...rows.filter(r=>r.bal>0));
   if(!rows.length){ toast('No entries to download','error'); return; }
+  rows.forEach(r=>Object.assign(r, mobiles.find(r.loan, r.name)));
 
-  const head = ['S.No','Month','Customer Name','Loan Number','Funding Date','Funded Amt (₹)','Received Amt (₹)','Balance Due (₹)','Status','Received Date'];
-  const widths = [7,17,34,20,14,16,17,16,16,24];
+  const head = ['S.No','Month','Customer Name','Mobile Number','Other Numbers','Mobile Matched By','Loan Number','Funding Date','Funded Amt (₹)','Received Amt (₹)','Balance Due (₹)','Status','Received Date'];
+  const widths = [7,17,34,17,24,48,20,14,16,17,16,16,24];
   const title = (kind==='paid'?'Customers Paid':'Pending Entries')+' — '+(kind==='paid'?_fpPaidScopeLabel:_fpPendingScopeLabel);
   const thin = {style:'thin',color:{rgb:'000000'}}, border = {top:thin,bottom:thin,left:thin,right:thin};
 
   // One sheet: rows split into groups, a subtotal under each group, grand total at the end
   const makeSheet = (groups) => {
-    const aoa = [[title], head], styles = ['title','head'], totals = [], merges = [{s:{r:0,c:0},e:{r:0,c:9}}];
+    const aoa = [[title], head], styles = ['title','head'], totals = [], merges = [{s:{r:0,c:0},e:{r:0,c:12}}];
     let sn = 0;
     groups.forEach(g=>{
-      merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:9}});
+      merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:12}});
       aoa.push([g.title]); styles.push('group');
       const first = aoa.length;
-      g.rows.forEach(r=>{ aoa.push([++sn,mLabel(r.month),r.name,r.loan,dmy(r.date),r.amt,r.rec,r.bal,r.status,r.recDate]); styles.push('row'); });
+      g.rows.forEach(r=>{ aoa.push([++sn,mLabel(r.month),r.name,r.mobile,r.other,r.how,r.loan,dmy(r.date),r.amt,r.rec,r.bal,r.status,r.recDate]); styles.push('row'); });
       totals.push({r:aoa.length, from:first, to:aoa.length-1, rows:g.rows});
       aoa.push(['','',g.totalLabel+' ('+g.rows.length+(g.rows.length===1?' entry)':' entries)')]); styles.push('sub');
     });
@@ -9294,30 +9384,30 @@ async function downloadFundingCustomersExcel(kind){
     aoa.push(['','','GRAND TOTAL ('+sn+' entries)']); styles.push('grand');
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     // SUBTOTAL ignores other subtotals, so the grand total never double counts
-    totals.forEach(t=>[['amt',5],['rec',6],['bal',7]].forEach(([k,c])=>{
+    totals.forEach(t=>[['amt',8],['rec',9],['bal',10]].forEach(([k,c])=>{
       const col = XLSX.utils.encode_col(c);
       ws[XLSX.utils.encode_cell({r:t.r,c})] = {t:'n', v:t.rows.reduce((s,r)=>s+r[k],0), f:'SUBTOTAL(9,'+col+(t.from+1)+':'+col+(t.to+1)+')'};
     }));
     styles.forEach((type,R)=>{
-      for(let C=0; C<10; C++){
+      for(let C=0; C<13; C++){
         const ref = XLSX.utils.encode_cell({r:R,c:C});
         if(!ws[ref]) ws[ref] = {t:'s',v:''};
         const fill = {title:'1F3864',head:'FFFF00',group:'DDEBF7',sub:'F2F2F2',grand:'FFD966'}[type];
         const st = { border, font:{name:'Calibri', sz:type==='title'?15:12, bold:type!=='row', color:{rgb:type==='title'?'FFFFFF':'000000'}},
-          alignment:{vertical:'center', horizontal: (type==='title'||type==='head') ? 'center' : (C>=5&&C<=7 ? 'right' : (C===0 && type==='row' ? 'center' : 'left'))} };
+          alignment:{vertical:'center', horizontal: (type==='title'||type==='head') ? 'center' : (C>=8&&C<=10 ? 'right' : (C===0 && type==='row' ? 'center' : 'left'))} };
         if(fill) st.fill = {patternType:'solid', fgColor:{rgb:fill}};
         ws[ref].s = st;
-        if(C>=5&&C<=7&&ws[ref].t==='n') ws[ref].z = ws[ref].s.numFmt = '#,##0';
+        if(C>=8&&C<=10&&ws[ref].t==='n') ws[ref].z = ws[ref].s.numFmt = '#,##0';
       }
     });
     ws['!cols'] = widths.map(w=>({wch:w}));
     ws['!merges'] = merges;
     if(kind==='pending' && _fpAdjust.length){
       const g = aoa.length;                       // Excel row number of GRAND TOTAL
-      const extra = _fpAdjust.map(a=>['','','Less: '+a.label,'','','','',a.amt]);
-      XLSX.utils.sheet_add_aoa(ws, extra.concat([['','','BALANCE DUE','','','','',_fpBalance]]), {origin:-1});
-      const end = g+extra.length, last = 'H'+(end+1);
-      ws[last] = {t:'n', v:_fpBalance, f:'H'+g+'-SUM(H'+(g+1)+':H'+end+')', z:'#,##0', s:{font:{bold:true,sz:13},border,fill:{patternType:'solid',fgColor:{rgb:'FFD966'}}}};
+      const extra = _fpAdjust.map(a=>['','','Less: '+a.label,'','','','','','','',a.amt]);
+      XLSX.utils.sheet_add_aoa(ws, extra.concat([['','','BALANCE DUE','','','','','','','',_fpBalance]]), {origin:-1});
+      const end = g+extra.length, last = 'K'+(end+1);
+      ws[last] = {t:'n', v:_fpBalance, f:'K'+g+'-SUM(K'+(g+1)+':K'+end+')', z:'#,##0', s:{font:{bold:true,sz:13},border,fill:{patternType:'solid',fgColor:{rgb:'FFD966'}}}};
       ws['C'+(end+1)].s = ws[last].s;
     }
     return ws;
@@ -9338,7 +9428,8 @@ async function downloadFundingCustomersExcel(kind){
   XLSX.utils.book_append_sheet(wb, makeSheet(monthGroups), 'Month Wise');
   XLSX.utils.book_append_sheet(wb, makeSheet(custGroups), 'Customer Wise');
   XLSX.writeFile(wb, 'KD_'+(kind==='paid'?'Paid':'Pending')+'_Customers_'+new Date().toLocaleDateString('en-CA')+'.xlsx');
-  toast('Excel downloaded ('+rows.length+' entries)','success');
+  const got = rows.filter(r=>r.mobile).length;
+  toast('Excel downloaded ('+rows.length+' entries, mobile found for '+got+')'+(mobiles.failed.length?' · could not search: '+mobiles.failed.join(', '):''), mobiles.failed.length?'warning':'success');
 }
 let _fpPendingRows = [];
 let _fpAdjust = [];   // extra / unlinked payments that reduce Balance Due
