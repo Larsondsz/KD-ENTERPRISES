@@ -13624,8 +13624,19 @@ var _admBusy=false;
 /* Click the KD logo: it spins + grows, then the Admin Panel login fades in */
 function toggleAdminLogin(){
   if(_admBusy) return; _admBusy=true;
-  var logo=document.querySelector('#auth-screen .auth-logo-emblem'), ov=document.getElementById('admin-login');
-  if(logo) logo.style.animation='admLogoSpinBig .9s cubic-bezier(.55,0,.25,1) forwards';
+  var ov=document.getElementById('admin-login');
+  var logo=document.querySelector('.kdcl-hero .kd-mark');
+  if(!logo||!logo.getClientRects().length) logo=document.querySelector('#auth-screen .auth-logo-emblem');
+  var r=logo&&logo.getBoundingClientRect(), fly=null;
+  if(r&&r.width){
+    /* a copy of the logo spins from its place to the middle and fills the page */
+    fly=logo.cloneNode(true); fly.removeAttribute('onclick');
+    fly.style.cssText+=';position:fixed!important;left:'+r.left+'px;top:'+r.top+'px;margin:0!important;z-index:9499;pointer-events:none;animation:none!important;background-color:#fff;border-radius:50%';
+    fly.style.setProperty('width',r.width+'px','important'); fly.style.setProperty('height',r.height+'px','important');
+    document.body.appendChild(fly); logo.style.visibility='hidden';
+    var dx=innerWidth/2-(r.left+r.width/2), dy=innerHeight/2-(r.top+r.height/2), k=Math.min(innerWidth,innerHeight)*.92/r.width;
+    fly.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px) scale('+k+') rotate(1080deg)'}],{duration:1100,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
+  }
   setTimeout(function(){
     _selectedRole='admin';
     ov.classList.add('open');
@@ -13634,8 +13645,8 @@ function toggleAdminLogin(){
     var pw=document.getElementById('adm-password'); pw.value=''; document.getElementById('adm-error').style.display='none';
     try{ _admFpPrepare(); }catch(e){}
     setTimeout(function(){ pw.focus(); _admBusy=false; },600);
-    if(logo) setTimeout(function(){ logo.style.animation=''; },500);
-  },780);
+    if(fly) setTimeout(function(){ fly.remove(); logo.style.visibility=''; },500);
+  },1100);
 }
 function closeAdminLogin(){
   var ov=document.getElementById('admin-login'); if(!ov) return;
@@ -23086,6 +23097,8 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
 .kdcl-brand b{display:block;font-size:17px}.kdcl-brand small{display:block;font-size:12px;color:#8b95b3}
 .kdcl-time{text-align:right;font-size:13px;color:#8b95b3}.kdcl-time b{display:block;font-size:24px;color:#fff}
 .kdcl-pick main{margin:auto;width:min(820px,100%);padding:16px;box-sizing:border-box;text-align:center}
+.kdcl-hero{background:none;border:0;padding:0;margin:0 0 14px;cursor:pointer;border-radius:50%}
+.kdcl-hero .kd-mark{display:block;background-color:#fff;border-radius:50%}
 .kdcl-pill{display:inline-block;padding:6px 16px;border-radius:20px;border:1px solid #2b3566;background:#141a38;color:#aab6ff;font-size:12px;font-weight:700;letter-spacing:2px}
 .kdcl-pick h1{margin:18px 0 6px;font-size:clamp(32px,5vw,52px);color:#f1f3fa}
 .kdcl-pick main>p{margin:0 0 34px;color:#8b95b3;font-size:16px}
@@ -23243,7 +23256,7 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
   if(staffCard){
     var card=function(x){return '<button type="button" class="kdcl-card" data-w="'+x[0]+'"><span class="kdcl-ic"><span class="material-icons-round" aria-hidden="true">'+x[1]+'</span></span><strong>'+x[2]+'</strong><span class="kdcl-desc">'+x[3]+'</span><span class="kdcl-chips">'+x[4].map(function(c){return '<i>'+c+'</i>';}).join('')+'</span><span class="kdcl-open"><span>Open login &rarr;</span><kbd>'+x[5]+'</kbd></span></button>';};
     pick=el('kdcl-pick','<header><button type="button" class="kdcl-brand"><span class="kd-mark"></span><span><b>KD Enterprises</b><small>Recovery Management System</small></span></button><div class="kdcl-time"><b></b><span></span></div></header>'+
-      '<main><span class="kdcl-pill">SELECT LOGIN</span><h1></h1><p>Choose how you want to sign in to continue.</p><div class="kdcl-cards">'+
+      '<main><button type="button" class="kdcl-hero" aria-label="KD Enterprises admin login"><span class="kd-mark kd-mark-hero"></span></button><br><span class="kdcl-pill">SELECT LOGIN</span><h1></h1><p>Choose how you want to sign in to continue.</p><div class="kdcl-cards">'+
       card(['staff','badge','Staff','For the KD Enterprises team: cases, collections and receipts.',['Cases','Collections','Receipts'],'1'])+
       card(['client','business','Client','View your portfolio. Nothing can be edited.',['Funding','Receipt cases','Accounts','View only'],'2'])+
       '</div></main><footer><span>Live sync across devices</span><span>Client access is view only</span><span>All sessions logged</span></footer>');
@@ -23252,6 +23265,7 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
       pick.querySelector('.kdcl-time span').textContent=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       pick.querySelector('h1').textContent=h<12?'Good morning':h<17?'Good afternoon':'Good evening';};
     tick();setInterval(tick,15000);
+    pick.querySelector('.kdcl-hero').onclick=function(){toggleAdminLogin();};
     pick.querySelector('.kdcl-brand').onclick=function(){toggleAdminLogin();};
     document.addEventListener('keydown',function(e){
       var w=e.key==='1'?'staff':e.key==='2'?'client':'';
