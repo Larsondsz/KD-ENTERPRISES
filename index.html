@@ -1714,6 +1714,7 @@ canvas{max-width:100%}
 .uli-role{font-size:10px;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:3px;text-transform:uppercase;}
 .uli-role.admin{background:rgba(240,180,41,0.2);color:#f0b429;}
 .uli-role.staff{background:rgba(46,204,113,0.15);color:#2ecc71;}
+.uli-role.client{background:rgba(52,152,219,0.2);color:#3498db;}
 .uli-role.director{background:rgba(155,89,182,0.2);color:#9b59b6;}
 
 /* LIVE SESSIONS */
@@ -4801,7 +4802,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
               <button onclick="toggleShowPass('staff')" id="toggle-staff-pass-btn" style="background:none;border:1px solid var(--border2);border-radius:4px;padding:4px 8px;cursor:pointer;color:var(--text3);font-size:11px;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-weight:600;letter-spacing:0.5px">SHOW</button>
             </div>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
             <div style="display:flex;align-items:center;gap:8px">
               <span class="uli-role director" style="font-size:10px">Director</span>
               <span style="font-size:13px;color:var(--text2)">Director Password</span>
@@ -4809,6 +4810,16 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
             <div style="display:flex;align-items:center;gap:8px">
               <span id="show-director-pass" style="font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--gold);letter-spacing:2px;background:var(--bg3);padding:4px 10px;border-radius:4px;border:1px solid var(--border2)">••••••••</span>
               <button onclick="toggleShowPass('director')" id="toggle-director-pass-btn" style="background:none;border:1px solid var(--border2);border-radius:4px;padding:4px 8px;cursor:pointer;color:var(--text3);font-size:11px;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-weight:600;letter-spacing:0.5px">SHOW</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="uli-role client" style="font-size:10px">Client</span>
+              <span style="font-size:13px;color:var(--text2)">CWC Finance Password</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span id="show-client-pass" style="font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--gold);letter-spacing:2px;background:var(--bg3);padding:4px 10px;border-radius:4px;border:1px solid var(--border2)">••••••••</span>
+              <button onclick="toggleShowPass('client')" id="toggle-client-pass-btn" style="background:none;border:1px solid var(--border2);border-radius:4px;padding:4px 8px;cursor:pointer;color:var(--text3);font-size:11px;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;font-weight:600;letter-spacing:0.5px">SHOW</button>
             </div>
           </div>
         </div>
@@ -4820,6 +4831,7 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
             <option value="admin">Admin</option>
             <option value="staff">Staff</option>
             <option value="director">Director</option>
+            <option value="client">Client (CWC Finance)</option>
           </select>
         </div>
         <div class="pass-field">
@@ -4902,6 +4914,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
           <span class="material-icons-round" style="font-size:20px;color:var(--purple)">visibility</span>
           <div style="flex:1"><div style="font-weight:600;font-size:13px;color:var(--text)">Director</div><div style="font-size:11px;color:var(--text3)">Full view access + Admin Panel — read-only, cannot edit or delete</div></div>
           <span class="uli-role director">Director</span>
+        </div>
+        <div class="user-list-item">
+          <span class="material-icons-round" style="font-size:20px;color:var(--blue)">business</span>
+          <div style="flex:1"><div style="font-weight:600;font-size:13px;color:var(--text)">Client — CWC Finance</div><div style="font-size:11px;color:var(--text3)">Client Portal only — view own portfolio, cannot edit</div></div>
+          <span class="uli-role client">Client</span>
         </div>
       </div>
     </div>
@@ -15217,6 +15234,15 @@ async function adminChangePassword(){
   const newP=document.getElementById('set-admin-new-pass').value.trim();
   if(!newP){toast('Enter a new password','warning');return;}
   if(newP.length<4){toast('Password must be at least 4 characters','warning');return;}
+  if(role==='client'){
+    if(!_currentUser||_currentUser.role!=='admin'){toast('Admin only','error');return;}
+    if(newP.length<8){toast('Client password must be at least 8 characters','warning');return;}
+    await _rtdb.ref(AUTH_PATH+'/client_passwords/CWC').set({passwordHash:await _hashPassword(newP), plainPassword:newP});
+    toast('CWC client password updated','success');
+    document.getElementById('set-admin-new-pass').value='';
+    loadPasswordsForDisplay();
+    return;
+  }
   const newHash=await _hashPassword(newP);
   await _rtdb.ref(AUTH_PATH+'/users/'+role).update({passwordHash:newHash, plainPassword:newP});
   toast(`Password for ${role} updated to: ${newP}`,'success');
@@ -15237,6 +15263,11 @@ async function loadPasswordsForDisplay(){
   }catch(e){
     window._plainPasswords={admin:'(error)',staff:'(error)',director:'(error)'};
   }
+  // Load client password
+  try{
+    const c=(await _rtdb.ref(AUTH_PATH+'/client_passwords/CWC').once('value')).val();
+    window._plainPasswords.client = !c ? 'cwcclient123' : (c.plainPassword || '(set again to view)');
+  }catch(e){ window._plainPasswords.client='(error)'; }
   // Load finance passwords
   try{
     const fsnap=await _rtdb.ref(AUTH_PATH+'/finance_passwords').once('value');
@@ -15286,7 +15317,7 @@ async function adminSetDeleteMonthPassword(){
   loadPasswordsForDisplay();
 }
 
-let _passVisible={admin:false,staff:false,director:false};
+let _passVisible={admin:false,staff:false,director:false,client:false};
 function toggleShowPass(role){
   _passVisible[role]=!_passVisible[role];
   const el=document.getElementById('show-'+role+'-pass');
@@ -23048,17 +23079,20 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
 
 <style id="kd-client-css">
 .kdcl-link{width:100%;margin-top:10px;padding:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:600 13px inherit;cursor:pointer}
+.kdcl-pick{display:flex;justify-content:center;gap:48px;margin:12px 0}
+.kdcl-pick button{display:flex;flex-direction:column;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font:700 15px 'DM Sans',sans-serif;color:#0f172a}
+.kdcl-circle{width:132px;height:132px;border-radius:50%;background:#fff;border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;color:#15803d;box-shadow:0 8px 32px rgba(15,23,42,.1)}
+.kdcl-circle .material-icons-round{font-size:54px}
+.kdcl-pick button:hover .kdcl-circle,.kdcl-pick button:focus-visible .kdcl-circle{border-color:#15803d;background:#f0fdf4}
+#auth-screen .auth-submit{color:#fff}
 #kdcl{position:fixed;inset:0;z-index:9400;display:none;overflow:auto;background:#f4f6f9;color:#0f172a;font-family:'DM Sans','Segoe UI',system-ui,sans-serif}
 #kdcl.open{display:block}
 #kdcl *{box-sizing:border-box}
-#kdcl .box{max-width:380px;margin:10vh auto;padding:28px;background:#fff;border:1px solid #e2e8f0;border-radius:14px}
 #kdcl h2{margin:0 0 4px;font-size:21px}
 #kdcl p{margin:0 0 18px;color:#64748b;font-size:13px}
 #kdcl input,#kdcl select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;font:14px inherit;margin-bottom:12px;background:#fff;color:#0f172a}
 #kdcl button{padding:10px 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:600 13px inherit;cursor:pointer}
 #kdcl button.pri{background:#15803d;border-color:#15803d;color:#fff}
-#kdcl .box button{width:100%;margin-top:6px}
-#kdcl .err{color:#b91c1c;font-size:13px;min-height:18px}
 #kdcl .wrap{max-width:1000px;margin:0 auto;padding:16px}
 #kdcl .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 #kdcl .tabs{display:flex;gap:8px;margin:12px 0}
@@ -23086,26 +23120,19 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
   function $(id){return document.getElementById(id);}
   function close(){stop();S=null;ov.classList.remove('open');ov.innerHTML='';}
 
-  function loginScreen(){
-    stop();S=null;ov.classList.add('open');
-    ov.innerHTML='<div class="box"><h2>Client login</h2><p>View your portfolio. Nothing can be edited.</p>'+
-      '<select id="kdcl-c" aria-label="Client">'+Object.keys(CLIENTS).map(function(k){return '<option value="'+k+'">'+esc(CLIENTS[k].name)+'</option>';}).join('')+'</select>'+
-      '<input id="kdcl-p" type="password" placeholder="Password" aria-label="Password"><div class="err" id="kdcl-e"></div>'+
-      '<button class="pri" id="kdcl-go">Log in</button><button id="kdcl-back">Back to staff login</button></div>';
-    $('kdcl-go').onclick=login;$('kdcl-back').onclick=close;
-    $('kdcl-p').onkeydown=function(e){if(e.key==='Enter')login();};
-  }
+  function loginScreen(){close();step('client');$('kdcl-p').value='';$('kdcl-e').style.display='none';$('kdcl-go').disabled=false;}
   async function login(){
-    var k=$('kdcl-c').value, pass=$('kdcl-p').value, err=$('kdcl-e'), go=$('kdcl-go');
-    if(!pass){err.textContent='Enter your password.';return;}
-    go.disabled=true;err.textContent='';
+    var k='CWC', pass=$('kdcl-p').value, err=$('kdcl-e'), go=$('kdcl-go');
+    if(!pass){err.textContent='Please enter your password.';err.style.display='block';return;}
+    go.disabled=true;err.style.display='none';
     try{
       var stored=(await passRef(k).once('value')).val();
       var want=(stored&&stored.passwordHash)||await _hashPassword(CLIENTS[k].defaultPass);
-      if(await _hashPassword(pass)!==want){err.textContent='Incorrect password.';go.disabled=false;return;}
+      if(await _hashPassword(pass)!==want){err.textContent='Incorrect password. Please try again.';err.style.display='block';go.disabled=false;return;}
       S={client:k,tab:'fund',q:''};
       await load();
-    }catch(e){S=null;err.textContent='Could not log in: '+e.message;go.disabled=false;}
+      $('kdcl-p').value='';go.disabled=false;
+    }catch(e){S=null;err.textContent='Could not log in: '+e.message;err.style.display='block';go.disabled=false;}
   }
   var TABS={
     fund:{title:'Funding dashboard',path:'/meta/fundings',head:['Month','Date','Loan no.','Customer','Funded','Received','Pending'],right:4,
@@ -23141,7 +23168,7 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
         else if($('kdcl-body'))table();
       },bad);
     });}));
-    if(S===me)shell();
+    if(S===me){ov.classList.add('open');shell();}
   }
   function changes(t){
     var seen=S.seen[t]||{},now={},count=0;
@@ -23184,28 +23211,37 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
     var sb=$('kdcl-seen');if(sb)sb.onclick=function(){setSeen(t);table();};
   }
 
-  var card=document.querySelector('#auth-screen .auth-card');
-  if(card){var b=document.createElement('button');b.type='button';b.className='kdcl-link';b.textContent='Client login';b.onclick=loginScreen;card.appendChild(b);}
+  /* step 1: pick Staff or Client. step 2: that login card */
+  var staffCard=document.querySelector('#auth-screen .auth-card'), pick, clientCard;
+  function step(w){
+    pick.style.display=w?'none':'flex';
+    staffCard.style.display=w==='staff'?'':'none';
+    clientCard.style.display=w==='client'?'':'none';
+    var f=w==='staff'?$('auth-password'):w==='client'?$('kdcl-p'):null;
+    if(f)f.focus();
+  }
+  function el(cls,html){var d=document.createElement('div');d.className=cls;d.innerHTML=html;return d;}
+  if(staffCard){
+    pick=el('kdcl-pick',[['staff','badge','Staff'],['client','business','Client']].map(function(x){
+      return '<button type="button" data-w="'+x[0]+'"><span class="kdcl-circle"><span class="material-icons-round">'+x[1]+'</span></span>'+x[2]+'</button>';}).join(''));
+    clientCard=el('auth-card','<div class="auth-title">Client Login</div><div class="auth-sub">View your portfolio. Nothing can be edited.</div>'+
+      '<div class="auth-field"><label>Login As</label><div class="auth-role-select"><button type="button" class="auth-role-btn selected" style="cursor:default"><span class="material-icons-round" style="font-size:16px">business</span>CWC Finance</button></div></div>'+
+      '<div class="auth-field"><label>Password</label><input class="auth-input" type="password" id="kdcl-p" placeholder="Enter your password"></div>'+
+      '<button type="button" class="auth-submit" id="kdcl-go">Login</button><div class="auth-error" id="kdcl-e"></div>'+
+      '<button type="button" class="kdcl-link">Back</button>');
+    var back=el('','<button type="button" class="kdcl-link">Back</button>').firstChild;
+    staffCard.appendChild(back);
+    staffCard.parentNode.insertBefore(pick,staffCard);
+    staffCard.parentNode.insertBefore(clientCard,staffCard.nextSibling);
+    pick.querySelectorAll('button').forEach(function(b){b.onclick=function(){step(b.dataset.w);};});
+    back.onclick=clientCard.querySelector('.kdcl-link').onclick=function(){step('');};
+    $('kdcl-go').onclick=login;
+    $('kdcl-p').onkeydown=function(e){if(e.key==='Enter')login();};
+    var out=window.doLogout;
+    if(out)window.doLogout=function(){var r=out.apply(this,arguments);step('');return r;};
+    step('');
+  }
 
-  /* admin can change the client password: run from the Password section */
-  window.adminSetClientPassword=async function(k){
-    if(!_currentUser||_currentUser.role!=='admin'){toast('Admin only','error');return;}
-    var p=(prompt('New '+k+' client password (at least 8 characters)')||'').trim();
-    if(!p)return;
-    if(p.length<8){toast('Use at least 8 characters','warning');return;}
-    await passRef(k).set({passwordHash:await _hashPassword(p)});
-    toast(k+' client password changed','success');
-  };
-  var _lp=window.loadPasswordsForDisplay;
-  if(_lp)window.loadPasswordsForDisplay=function(){
-    var at=$('show-dmp-pass');
-    var page=at&&at.closest('.page');
-    if(page&&!$('kdcl-setpw')&&_currentUser&&_currentUser.role==='admin'){
-      var x=document.createElement('button');x.id='kdcl-setpw';x.type='button';x.className='top-btn accent';x.style.margin='12px 0';
-      x.textContent='Change CWC client password';x.onclick=function(){adminSetClientPassword('CWC');};page.appendChild(x);
-    }
-    return _lp.apply(this,arguments);
-  };
 })();
 </script>
 </body>
