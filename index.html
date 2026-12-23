@@ -23046,5 +23046,167 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
 
 </style>
 
+<style id="kd-client-css">
+.kdcl-link{width:100%;margin-top:10px;padding:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:600 13px inherit;cursor:pointer}
+#kdcl{position:fixed;inset:0;z-index:9400;display:none;overflow:auto;background:#f4f6f9;color:#0f172a;font-family:'DM Sans','Segoe UI',system-ui,sans-serif}
+#kdcl.open{display:block}
+#kdcl *{box-sizing:border-box}
+#kdcl .box{max-width:380px;margin:10vh auto;padding:28px;background:#fff;border:1px solid #e2e8f0;border-radius:14px}
+#kdcl h2{margin:0 0 4px;font-size:21px}
+#kdcl p{margin:0 0 18px;color:#64748b;font-size:13px}
+#kdcl input,#kdcl select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;font:14px inherit;margin-bottom:12px;background:#fff;color:#0f172a}
+#kdcl button{padding:10px 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:600 13px inherit;cursor:pointer}
+#kdcl button.pri{background:#15803d;border-color:#15803d;color:#fff}
+#kdcl .box button{width:100%;margin-top:6px}
+#kdcl .err{color:#b91c1c;font-size:13px;min-height:18px}
+#kdcl .wrap{max-width:1000px;margin:0 auto;padding:16px}
+#kdcl .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+#kdcl .tabs{display:flex;gap:8px;margin:12px 0}
+#kdcl .scroll{overflow-x:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px}
+#kdcl table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+#kdcl th,#kdcl td{padding:10px 12px;border-bottom:1px solid #eef2f7;text-align:left}
+#kdcl .n{text-align:right}
+#kdcl tr.new td{background:#dcfce7}
+#kdcl tr.edit td{background:#fefce8}
+#kdcl td.ch{background:#fde68a!important;font-weight:700}
+#kdcl td small{display:block;font-weight:400;color:#92400e}
+#kdcl .gone{color:#b91c1c}
+</style>
+<div id="kdcl" role="dialog" aria-label="Client login"></div>
+<script id="kd-client-js">
+/* ===== CLIENT PORTAL (view only). Never sets _currentUser and never writes case data. ===== */
+(function(){
+  var CLIENTS={CWC:{name:'CWC Finance',defaultPass:'cwcclient123'}};
+  var ov=document.getElementById('kdcl'), S=null;
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+  function num(v){return parseFloat(String(v==null?'':v).replace(/,/g,''))||0;}
+  function money(v){return '\u20B9'+num(v).toLocaleString('en-IN',{maximumFractionDigits:2});}
+  function list(v){return (Array.isArray(v)?v:Object.values(v||{})).filter(Boolean);}
+  function passRef(k){return _rtdb.ref('kd_auth/client_passwords/'+k);}
+  function $(id){return document.getElementById(id);}
+  function close(){stop();S=null;ov.classList.remove('open');ov.innerHTML='';}
+
+  function loginScreen(){
+    stop();S=null;ov.classList.add('open');
+    ov.innerHTML='<div class="box"><h2>Client login</h2><p>View your portfolio. Nothing can be edited.</p>'+
+      '<select id="kdcl-c" aria-label="Client">'+Object.keys(CLIENTS).map(function(k){return '<option value="'+k+'">'+esc(CLIENTS[k].name)+'</option>';}).join('')+'</select>'+
+      '<input id="kdcl-p" type="password" placeholder="Password" aria-label="Password"><div class="err" id="kdcl-e"></div>'+
+      '<button class="pri" id="kdcl-go">Log in</button><button id="kdcl-back">Back to staff login</button></div>';
+    $('kdcl-go').onclick=login;$('kdcl-back').onclick=close;
+    $('kdcl-p').onkeydown=function(e){if(e.key==='Enter')login();};
+  }
+  async function login(){
+    var k=$('kdcl-c').value, pass=$('kdcl-p').value, err=$('kdcl-e'), go=$('kdcl-go');
+    if(!pass){err.textContent='Enter your password.';return;}
+    go.disabled=true;err.textContent='';
+    try{
+      var stored=(await passRef(k).once('value')).val();
+      var want=(stored&&stored.passwordHash)||await _hashPassword(CLIENTS[k].defaultPass);
+      if(await _hashPassword(pass)!==want){err.textContent='Incorrect password.';go.disabled=false;return;}
+      S={client:k,tab:'fund',q:''};
+      await load();
+    }catch(e){S=null;err.textContent='Could not log in: '+e.message;go.disabled=false;}
+  }
+  var TABS={
+    fund:{title:'Funding dashboard',path:'/meta/fundings',head:['Month','Date','Loan no.','Customer','Funded','Received','Pending'],right:4,
+      row:function(f){var got=(f.receipts||[]).reduce(function(t,r){return t+num(r&&r.amount);},0);return [f.month||'',f.date||'',f.loan||'',f.customer||'',money(f.amount),money(got),money(Math.max(0,num(f.amount)-got))];}},
+    rc:{title:'Receipt cases',path:'/receipt_cases',head:['Month','Date','Loan no.','Customer','Amount','Collected','Status'],right:7,
+      row:function(c){var done=c.status==='collected',got=(c.collectedAmt!==''&&c.collectedAmt!=null)?c.collectedAmt:c.amount;return [c.month||'',c.date||'',c.loan||'',c.customer||'',money(c.amount),done?money(got):'',done?'Collected':'Pending'];}},
+    acc:{title:'Accounts',path:'/records',head:['Loan no.','Customer','Principal outstanding','EMI'],right:2,
+      row:function(x){return [getLoan(x),getCust(x),money(getPOS(x)),money(getEMI(x))];}}
+  };
+  var refs=[];
+  function stop(){refs.forEach(function(r){try{r.off();}catch(e){}});refs=[];}
+  function seenKey(t){return 'kd_client_seen_'+S.client+'_'+t;}
+  function getSeen(t){try{return JSON.parse(localStorage.getItem(seenKey(t)));}catch(e){return null;}}
+  function setSeen(t){var m={};S.data[t].forEach(function(r){m[r.id]=r.c;});try{localStorage.setItem(seenKey(t),JSON.stringify(m));S.seen[t]=m;}catch(e){S.seen[t]=m;S.noSave=true;}}
+  function rowsFrom(t,v){
+    var n={};
+    return Object.keys(v||{}).filter(function(k){return v[k];}).map(function(k){
+      var o=v[k],c=TABS[t].row(o).map(String),id;
+      if(t==='acc'){id=c[0]||c[1]||k;n[id]=(n[id]||0)+1;id+='#'+n[id];}else id=String(o.id||k);
+      return {id:id,c:c};
+    });
+  }
+  async function load(){
+    var me=S, db=(FINANCES[me.client]&&FINANCES[me.client].db)||'kd_rms_cwc';
+    stop();me.data={};me.seen={};
+    await Promise.all(Object.keys(TABS).map(function(t){return new Promise(function(ok,bad){
+      var ref=_rtdb.ref(db+TABS[t].path);refs.push(ref);
+      ref.on('value',function(snap){
+        if(S!==me)return;
+        var first=!me.data[t];
+        me.data[t]=rowsFrom(t,snap.val());
+        if(first){me.seen[t]=getSeen(t);if(!me.seen[t])setSeen(t);ok();}
+        else if($('kdcl-body'))table();
+      },bad);
+    });}));
+    if(S===me)shell();
+  }
+  function changes(t){
+    var seen=S.seen[t]||{},now={},count=0;
+    var rows=S.data[t].map(function(r){
+      now[r.id]=1;var old=seen[r.id];
+      var diff=old?r.c.map(function(v,i){return v!==old[i];}):[];
+      var state=!old?'new':diff.indexOf(true)>-1?'edit':'';
+      if(state)count++;
+      return {c:r.c,old:old,diff:diff,state:state};
+    });
+    var gone=Object.keys(seen).filter(function(id){return !now[id];}).map(function(id){return seen[id];});
+    return {rows:rows,gone:gone,count:count+gone.length};
+  }
+  function shell(){
+    ov.innerHTML='<div class="wrap"><div class="top"><div><h2>'+esc(CLIENTS[S.client].name)+'</h2><p style="margin:0">View only. Changes since you last marked them seen are highlighted.</p></div><button id="kdcl-out">Log out</button></div>'+
+      '<div class="tabs">'+Object.keys(TABS).map(function(t){return '<button data-t="'+t+'"></button>';}).join('')+'</div>'+
+      '<input id="kdcl-q" type="search" placeholder="Search loan number or customer"><div id="kdcl-body"></div></div>';
+    $('kdcl-out').onclick=loginScreen;
+    $('kdcl-q').oninput=function(){S.q=this.value;table();};
+    ov.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){S.tab=b.dataset.t;table();};});
+    table();
+  }
+  function table(){
+    ov.querySelectorAll('[data-t]').forEach(function(b){var t=b.dataset.t,n=changes(t).count;b.textContent=TABS[t].title+(n?' ('+n+' changed)':'');b.className=t===S.tab?'pri':'';});
+    var t=S.tab,T=TABS[t],ch=changes(t),q=S.q.trim().toLowerCase();
+    var rows=ch.rows.filter(function(r){return !q||r.c.join(' ').toLowerCase().indexOf(q)>-1;})
+      .sort(function(a,b){return (b.state?1:0)-(a.state?1:0)||(t==='acc'?0:String(b.c[1]).localeCompare(String(a.c[1])));});
+    var h='';
+    if(t==='fund'){
+      var sum=function(i){return money(rows.reduce(function(s,r){return s+num(r.c[i].replace('\u20B9',''));},0));};
+      h='<p><b>Funded '+sum(4)+' &nbsp; Received '+sum(5)+' &nbsp; Pending '+sum(6)+'</b></p>';
+    }
+    h+='<p>'+rows.length+' entries'+(rows.length>300?'. Showing the first 300, search to narrow.':'')+(ch.count?' <button id="kdcl-seen">Mark as seen</button>':'')+(S.noSave?' This browser could not save what you have seen.':'')+'</p>';
+    if(ch.gone.length)h+='<p class="gone"><b>Removed:</b> '+ch.gone.slice(0,20).map(function(c){return esc(c.slice(0,T.right===2?2:4).join(' '));}).join('; ')+(ch.gone.length>20?' and '+(ch.gone.length-20)+' more':'')+'</p>';
+    h+='<div class="scroll"><table><thead><tr>'+T.head.map(function(x,i){return '<th'+(i>=T.right?' class="n"':'')+'>'+x+'</th>';}).join('')+'</tr></thead><tbody>'+
+      rows.slice(0,300).map(function(r){return '<tr class="'+r.state+'">'+r.c.map(function(v,i){
+        return '<td class="'+(i>=T.right?'n ':'')+(r.diff[i]?'ch':'')+'">'+esc(v)+(r.diff[i]?'<small>was '+esc(r.old[i]||'blank')+'</small>':'')+(i===0&&r.state==='new'?' <b>New</b>':'')+'</td>';
+      }).join('')+'</tr>';}).join('')+(rows.length?'':'<tr><td colspan="'+T.head.length+'">Nothing to show.</td></tr>')+'</tbody></table></div>';
+    $('kdcl-body').innerHTML=h;
+    var sb=$('kdcl-seen');if(sb)sb.onclick=function(){setSeen(t);table();};
+  }
+
+  var card=document.querySelector('#auth-screen .auth-card');
+  if(card){var b=document.createElement('button');b.type='button';b.className='kdcl-link';b.textContent='Client login';b.onclick=loginScreen;card.appendChild(b);}
+
+  /* admin can change the client password: run from the Password section */
+  window.adminSetClientPassword=async function(k){
+    if(!_currentUser||_currentUser.role!=='admin'){toast('Admin only','error');return;}
+    var p=(prompt('New '+k+' client password (at least 8 characters)')||'').trim();
+    if(!p)return;
+    if(p.length<8){toast('Use at least 8 characters','warning');return;}
+    await passRef(k).set({passwordHash:await _hashPassword(p)});
+    toast(k+' client password changed','success');
+  };
+  var _lp=window.loadPasswordsForDisplay;
+  if(_lp)window.loadPasswordsForDisplay=function(){
+    var at=$('show-dmp-pass');
+    var page=at&&at.closest('.page');
+    if(page&&!$('kdcl-setpw')&&_currentUser&&_currentUser.role==='admin'){
+      var x=document.createElement('button');x.id='kdcl-setpw';x.type='button';x.className='top-btn accent';x.style.margin='12px 0';
+      x.textContent='Change CWC client password';x.onclick=function(){adminSetClientPassword('CWC');};page.appendChild(x);
+    }
+    return _lp.apply(this,arguments);
+  };
+})();
+</script>
 </body>
 </html>
