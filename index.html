@@ -23180,8 +23180,45 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
       };
     });
   }
+  var ACT=function(){return _rtdb.ref(AUTH_PATH+'/client_activity/CWC');};
+  function startLog(){
+    var write=Object.getPrototypeOf(_rtdb.ref('x')).set, sid=Date.now().toString(36);
+    function log(what,detail){
+      try{write.call(ACT().push(),{t:Date.now(),s:sid,what:what,detail:String(detail||'').replace(/\s+/g,' ').trim().slice(0,160)}).catch(function(){});}catch(e){}
+    }
+    document.addEventListener('click',function(e){
+      var el=e.target.closest&&e.target.closest('button,.nav-item,[onclick]'); if(!el)return;
+      var row=el.closest('tr,.rc-row');
+      var label=el.getAttribute('title')||el.innerText||el.getAttribute('data-page')||'';
+      log('Clicked',label.slice(0,50)+(row&&row!==el?' | '+row.innerText.slice(0,90):''));
+    },true);
+    document.addEventListener('change',function(e){
+      var el=e.target; if(!el.matches('input,select')||el.type==='password')return;
+      var v=el.tagName==='SELECT'?(el.options[el.selectedIndex]||{}).text:el.value;
+      if(v)log(el.tagName==='SELECT'||el.type==='date'?'Filtered':'Searched',v);
+    },true);
+    window.addEventListener('pagehide',function(){log('Closed or logged out');});
+    log('Logged in',/Mobi/i.test(navigator.userAgent)?'Mobile':'Laptop');
+  }
+  window.kdShowClientActivity=async function(){
+    if(!_currentUser||(_currentUser.role!=='admin'&&_currentUser.role!=='director'))return;
+    var box=$('kd-act-list'); box.textContent='Loading…';
+    try{
+      var v=(await ACT().limitToLast(500).once('value')).val()||{};
+      var rows=Object.keys(v).sort().reverse().map(function(k){var a=v[k];
+        return '<tr><td style="white-space:nowrap;padding:5px 10px">'+esc(new Date(a.t).toLocaleString('en-IN'))+'</td><td style="padding:5px 10px"><b>'+esc(a.what)+'</b></td><td style="padding:5px 10px">'+esc(a.detail)+'</td></tr>';});
+      box.innerHTML=rows.length?'<table style="width:100%;border-collapse:collapse;font-size:12px">'+rows.join('')+'</table>':'No CWC activity yet.';
+    }catch(e){box.textContent='Could not load: '+e.message;}
+  };
+  var auditPage=$('page-audit-log');
+  if(auditPage){
+    var card=document.createElement('div');
+    card.style.cssText='margin:0 0 16px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--card)';
+    card.innerHTML='<b>CWC client activity</b> <button type="button" class="top-btn" onclick="kdShowClientActivity()">Show / Refresh</button><div id="kd-act-list" style="max-height:420px;overflow:auto;margin-top:10px"></div>';
+    auditPage.insertBefore(card,auditPage.firstChild);
+  }
   function enter(name){
-    window.__kdClient=true; lockWrites();
+    startLog(); window.__kdClient=true; lockWrites();
     try{ localStorage.removeItem('kd_session_v1'); localStorage.removeItem('kd_session_ws_v1'); sessionStorage.removeItem('kd_tab_role'); }catch(e){}
     _currentUser={role:'client'};
     document.body.classList.add('kd-client');
