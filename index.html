@@ -23079,11 +23079,30 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
 
 <style id="kd-client-css">
 .kdcl-link{width:100%;margin-top:10px;padding:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:600 13px inherit;cursor:pointer}
-.kdcl-pick{display:flex;justify-content:center;gap:48px;margin:12px 0}
-.kdcl-pick button{display:flex;flex-direction:column;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font:700 15px 'DM Sans',sans-serif;color:#0f172a}
-.kdcl-circle{width:132px;height:132px;border-radius:50%;background:#fff;border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;color:#15803d;box-shadow:0 8px 32px rgba(15,23,42,.1)}
-.kdcl-circle .material-icons-round{font-size:54px}
-.kdcl-pick button:hover .kdcl-circle,.kdcl-pick button:focus-visible .kdcl-circle{border-color:#15803d;background:#f0fdf4}
+.kdcl-pick{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;overflow:auto;text-align:left;color:#e8ecf6;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;background:radial-gradient(700px 420px at 0 0,rgba(30,64,140,.35),transparent),radial-gradient(700px 420px at 100% 0,rgba(168,6,28,.22),transparent),linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/46px 46px,linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px) 0 0/46px 46px,#090d1b}
+.kdcl-pick header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:24px clamp(16px,3vw,38px);box-sizing:border-box}
+.kdcl-brand{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.kdcl-brand .kd-mark{width:46px!important;height:46px!important;flex:none;background-color:#fff;border-radius:50%}
+.kdcl-brand b{display:block;font-size:17px}.kdcl-brand small{display:block;font-size:12px;color:#8b95b3}
+.kdcl-time{text-align:right;font-size:13px;color:#8b95b3}.kdcl-time b{display:block;font-size:24px;color:#fff}
+.kdcl-pick main{margin:auto;width:min(820px,100%);padding:16px;box-sizing:border-box;text-align:center}
+.kdcl-pill{display:inline-block;padding:6px 16px;border-radius:20px;border:1px solid #2b3566;background:#141a38;color:#aab6ff;font-size:12px;font-weight:700;letter-spacing:2px}
+.kdcl-pick h1{margin:18px 0 6px;font-size:clamp(32px,5vw,52px);color:#f1f3fa}
+.kdcl-pick main>p{margin:0 0 34px;color:#8b95b3;font-size:16px}
+.kdcl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px;text-align:left}
+.kdcl-card{--c:#3b6fe0;display:flex;flex-direction:column;align-items:flex-start;padding:30px;border-radius:24px;border:1px solid rgba(255,255,255,.09);background:radial-gradient(320px 200px at 100% 0,color-mix(in srgb,var(--c) 28%,transparent),transparent),#141927;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .2s,transform .2s}
+.kdcl-card[data-w=client]{--c:#d11e3c}
+.kdcl-card:hover,.kdcl-card:focus-visible{border-color:var(--c);transform:translateY(-4px);outline:none}
+.kdcl-ic{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;box-shadow:0 10px 28px color-mix(in srgb,var(--c) 40%,transparent)}
+.kdcl-ic .material-icons-round{font-size:32px}
+.kdcl-card strong{margin:28px 0 8px;font-size:23px;color:#f1f3fa}
+.kdcl-desc{color:#8b95b3;font-size:14px;line-height:1.6;min-height:45px}
+.kdcl-chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 24px}
+.kdcl-chips i{font-style:normal;font-size:12px;font-weight:600;padding:7px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+.kdcl-open{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:auto;padding-top:22px;border-top:1px solid rgba(255,255,255,.09);font-weight:700;font-size:14px}
+.kdcl-open kbd{font:700 12px inherit;padding:4px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.14);color:#8b95b3}
+.kdcl-pick footer{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 30px;padding:22px 16px;border-top:1px solid rgba(255,255,255,.07);color:#8b95b3;font-size:13px}
+@media(prefers-reduced-motion:reduce){.kdcl-card{transition:none}}
 #auth-screen .auth-submit{color:#fff}
 #kdcl{position:fixed;inset:0;z-index:9400;display:none;overflow:auto;background:#f4f6f9;color:#0f172a;font-family:'DM Sans','Segoe UI',system-ui,sans-serif}
 #kdcl.open{display:block}
@@ -23222,8 +23241,23 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
   }
   function el(cls,html){var d=document.createElement('div');d.className=cls;d.innerHTML=html;return d;}
   if(staffCard){
-    pick=el('kdcl-pick',[['staff','badge','Staff'],['client','business','Client']].map(function(x){
-      return '<button type="button" data-w="'+x[0]+'"><span class="kdcl-circle"><span class="material-icons-round">'+x[1]+'</span></span>'+x[2]+'</button>';}).join(''));
+    var card=function(x){return '<button type="button" class="kdcl-card" data-w="'+x[0]+'"><span class="kdcl-ic"><span class="material-icons-round" aria-hidden="true">'+x[1]+'</span></span><strong>'+x[2]+'</strong><span class="kdcl-desc">'+x[3]+'</span><span class="kdcl-chips">'+x[4].map(function(c){return '<i>'+c+'</i>';}).join('')+'</span><span class="kdcl-open"><span>Open login &rarr;</span><kbd>'+x[5]+'</kbd></span></button>';};
+    pick=el('kdcl-pick','<header><button type="button" class="kdcl-brand"><span class="kd-mark"></span><span><b>KD Enterprises</b><small>Recovery Management System</small></span></button><div class="kdcl-time"><b></b><span></span></div></header>'+
+      '<main><span class="kdcl-pill">SELECT LOGIN</span><h1></h1><p>Choose how you want to sign in to continue.</p><div class="kdcl-cards">'+
+      card(['staff','badge','Staff','For the KD Enterprises team: cases, collections and receipts.',['Cases','Collections','Receipts'],'1'])+
+      card(['client','business','Client','View your portfolio. Nothing can be edited.',['Funding','Receipt cases','Accounts','View only'],'2'])+
+      '</div></main><footer><span>Live sync across devices</span><span>Client access is view only</span><span>All sessions logged</span></footer>');
+    var tick=function(){var d=new Date(),h=d.getHours();
+      pick.querySelector('.kdcl-time b').textContent=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+      pick.querySelector('.kdcl-time span').textContent=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+      pick.querySelector('h1').textContent=h<12?'Good morning':h<17?'Good afternoon':'Good evening';};
+    tick();setInterval(tick,15000);
+    pick.querySelector('.kdcl-brand').onclick=function(){toggleAdminLogin();};
+    document.addEventListener('keydown',function(e){
+      var w=e.key==='1'?'staff':e.key==='2'?'client':'';
+      var adm=$('admin-login');
+      if(w&&pick.offsetParent!==undefined&&pick.getClientRects().length&&!(adm&&adm.classList.contains('open'))&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();step(w);}
+    });
     clientCard=el('auth-card','<div class="auth-title">Client Login</div><div class="auth-sub">View your portfolio. Nothing can be edited.</div>'+
       '<div class="auth-field"><label>Login As</label><div class="auth-role-select"><button type="button" class="auth-role-btn selected" style="cursor:default"><span class="material-icons-round" style="font-size:16px">business</span>CWC Finance</button></div></div>'+
       '<div class="auth-field"><label>Password</label><input class="auth-input" type="password" id="kdcl-p" placeholder="Enter your password"></div>'+
@@ -23231,9 +23265,9 @@ body.kd-mobile table.m-card tr,body.kd-mobile #records-table tbody tr{box-shadow
       '<button type="button" class="kdcl-link">Back</button>');
     var back=el('','<button type="button" class="kdcl-link">Back</button>').firstChild;
     staffCard.appendChild(back);
-    staffCard.parentNode.insertBefore(pick,staffCard);
+    $('auth-screen').appendChild(pick);
     staffCard.parentNode.insertBefore(clientCard,staffCard.nextSibling);
-    pick.querySelectorAll('button').forEach(function(b){b.onclick=function(){step(b.dataset.w);};});
+    pick.querySelectorAll('.kdcl-card').forEach(function(b){b.onclick=function(){step(b.dataset.w);};});
     back.onclick=clientCard.querySelector('.kdcl-link').onclick=function(){step('');};
     $('kdcl-go').onclick=login;
     $('kdcl-p').onkeydown=function(e){if(e.key==='Enter')login();};
