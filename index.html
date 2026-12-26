@@ -6082,7 +6082,15 @@ const _rtdb = firebase.database();
   var P=Object.getPrototypeOf(_rtdb.ref('x')), mem={}, queue=[], online=false, flushing=false, idb=null;
   var oOn=P.on, oOnce=P.once, oTx=P.transaction;
   var copy=function(v){ return v===undefined||v===null?null:JSON.parse(JSON.stringify(v)); };
-  var same=function(a,b){ return JSON.stringify(a)===JSON.stringify(b); };
+  /* Firebase returns keys in a different order and drops null/empty values, so compare in one fixed form */
+  function canon(v){
+    if(v===null||v===undefined) return null;
+    if(typeof v!=='object') return v;
+    var o={}, any=false;
+    Object.keys(v).sort().forEach(function(k){ var c=canon(v[k]); if(c!==null){ o[k]=c; any=true; } });
+    return any?o:null;
+  }
+  var same=function(a,b){ return JSON.stringify(canon(a))===JSON.stringify(canon(b)); };
   var pathOf=function(r){ return decodeURIComponent(r.toString().replace(/^https?:\/\/[^\/]+\/?/,'')); };
   var ready=new Promise(function(done){
     try{
@@ -6121,8 +6129,7 @@ const _rtdb = firebase.database();
     if(same(server,base)||server===null||mine===null||typeof mine!=='object'||typeof server!=='object') return copy(mine);
     if(Array.isArray(mine)&&Array.isArray(server)){
       var b=Array.isArray(base)?base:[], all=b.concat(mine,server).filter(function(x){return x!==null;});
-      var byId=all.every(function(x){return idOf(x)!==null;});
-      var key=function(x){ return byId?String(idOf(x)):JSON.stringify(x); };
+      var key=function(x){ var id=idOf(x); return id!==null?'id:'+id:JSON.stringify(canon(x)); };
       var map=function(l){ var m=new Map(); l.forEach(function(x){ if(x!==null) m.set(key(x),x); }); return m; };
       var B=map(b), M=map(mine), S=map(server), out=[];
       S.forEach(function(v,k){ if(M.has(k)) out.push(merge(B.get(k),M.get(k),v)); else if(!B.has(k)) out.push(v); });
@@ -8997,7 +9004,7 @@ async function deleteActionEntry(loan, sortedIdx){
 async function deletePayment(idx, loan){
   if(_blockIfViewOnly())return;
   if(!confirm('Delete this payment entry? This cannot be undone.')) return;
-  { const _dc=DB.collections[idx]; try{ if(_dc&&_dc.id){ delete _fpProofCache[_dc.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+_dc.id)).remove(); } }catch(e){} }
+  { const _dc=DB.collections[idx]; try{ if(_dc&&_dc.id&&!DB.collections.some((x,i)=>i!==idx&&x.id===_dc.id)){ delete _fpProofCache[_dc.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+_dc.id)).remove(); } }catch(e){} }
   DB.collections.splice(idx, 1);
   await saveToIDB();
   renderCollectionStats();
@@ -9013,7 +9020,7 @@ async function deleteRecentCollection(idx){
   const c = DB.collections[idx];
   if(!c){ toast('Entry not found','warning'); return; }
   if(!confirm(`Delete this collection entry?\n${c.name||c.loan} · ₹${parseFloat(c.amount||0).toLocaleString()} · ${c.date}\nThis cannot be undone.`)) return;
-  try{ if(c.id){ delete _fpProofCache[c.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+c.id)).remove(); } }catch(e){}
+  try{ if(c.id&&!DB.collections.some((x,i)=>i!==idx&&x.id===c.id)){ delete _fpProofCache[c.id]; _rtdb.ref(_fbPath('payment_proofs/coll/'+c.id)).remove(); } }catch(e){}
   DB.collections.splice(idx, 1);
   // Recalculate remainingAfter for the rest of this loan's collections
   const loanColls = DB.collections.filter(x=>x.loan===c.loan);
