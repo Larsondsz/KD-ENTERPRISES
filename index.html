@@ -3663,7 +3663,11 @@ input[type="date"].pill-date::-webkit-calendar-picker-indicator{filter:none;opac
         <label>Collection Date</label>
         <input type="date" id="coll-date">
       </div>
-      <div class="form-field" style="grid-column:span 2">
+      <div class="form-field">
+          <label for="coll-form-proof">Receipt photo</label>
+          <input type="file" id="coll-form-proof" accept="image/*" multiple>
+        </div>
+        <div class="form-field" style="grid-column:span 2">
         <label>Remarks</label>
         <div class="ai-ta-wrap">
           <textarea id="coll-remarks" rows="2" placeholder="Additional notes..." style="padding-right:132px"></textarea>
@@ -9007,6 +9011,7 @@ async function deleteRecentCollection(idx){
   loanColls.forEach(x=>{ running+=parseFloat(x.amount)||0; x.remainingAfter=Math.max(0,pos-running); });
   await saveToIDB();
   renderCollectionStats();
+  renderCollectionTable();
   toast('Collection entry deleted','success');
 }
 function openEditPayment(idx){
@@ -12010,6 +12015,19 @@ function updateCollBalance(){
     settleBalBox.style.display = 'none';
   }
 }
+let _readingProofs = false;
+// Returns compressed receipt photos from the entry form, or null if a save is already running
+async function _readFormProofs(){
+  if(_readingProofs) return null;
+  _readingProofs = true;
+  const out = [];
+  try{
+    for(const f of Array.from(document.getElementById('coll-form-proof')?.files||[])){
+      try{ out.push(await _fpCompress(f)); }catch(e){ toast((f.name||'File')+': '+e.message,'error'); return null; }
+    }
+    return out;
+  } finally { _readingProofs = false; }
+}
 async function saveCollection(){
   if(_blockIfViewOnly())return;
   if(collManualMode){
@@ -12026,6 +12044,9 @@ async function saveCollection(){
   const amount = document.getElementById('coll-amount').value.trim();
   if(!loan||!amount){toast('Loan number and amount required','warning');return;}
   if(isLoanSettled(loan)){toast('This loan is already SETTLED & closed. No further collections can be recorded on it.','warning');return;}
+  const newDate = document.getElementById('coll-date').value || new Date().toISOString().split('T')[0];
+  const same = DB.collections.some(c=>c.loan===loan && parseFloat(c.amount)===parseFloat(amount) && c.date===newDate);
+  if(same && !confirm(`₹${amount} on ${newDate} is already recorded for ${loan}. Save it again?`)) return;
   const isSettlementCase = !!document.getElementById('coll-settlement-case')?.checked;
   if(isSettlementCase){
     const r0 = DB.records.find(x=>getLoan(x)===loan);
@@ -12063,6 +12084,8 @@ async function saveCollection(){
   const thisAmt = parseFloat(amount)||0;
   const remaining = Math.max(0, pos - alreadyPaid - thisAmt);
   const excess = pos ? Math.max(0, (alreadyPaid + thisAmt) - pos) : 0;
+  const proofs = await _readFormProofs();
+  if(!proofs) return;
   const entry = {
     loan,amount,
     name: document.getElementById('coll-name').value,
@@ -12076,6 +12099,8 @@ async function saveCollection(){
     isNewCustomer: collManualMode,
     ts: new Date().toISOString(),
   };
+  entry.id = 'col_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  if(proofs.length) entry.proofCount = proofs.length;
   DB.collections.push(entry);
   syncEntryToExcel('collections', [entry.date, entry.loan, entry.name, entry.amount, entry.mode, entry.collectedBy, entry.receipt, entry.remarks, entry.isNewCustomer?'New Customer':'']);
   // Set status: Closed if fully paid, else Partial Payment
@@ -12085,8 +12110,9 @@ async function saveCollection(){
   } else if(DB.recordMeta[loan].status!=='Closed'){
     DB.recordMeta[loan].status='Pending';
   }
-  await saveToIDB();
   clearCollectionForm();
+  await saveToIDB();
+  if(proofs.length){ await _fpSaveProofs('coll', entry.id, proofs); renderCollectionTable(); }
   renderCollectionStats();
   renderCollectionTable();
   renderFundingPool();
@@ -12107,6 +12133,8 @@ async function saveCollection(){
 // finalizeSettlementCollection() closes the case for good.
 async function saveSettlementPayment(loan, thisAmt, settlementAmt){
   const r = DB.records.find(x=>getLoan(x)===loan);
+  const proofs = await _readFormProofs();
+  if(!proofs) return;
   const entry = {
     loan, amount: String(thisAmt),
     name: document.getElementById('coll-name').value || (r?getCust(r):''),
@@ -12119,13 +12147,16 @@ async function saveSettlementPayment(loan, thisAmt, settlementAmt){
     settlementAmount: settlementAmt,
     ts: new Date().toISOString(),
   };
+  entry.id = 'col_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  if(proofs.length) entry.proofCount = proofs.length;
   DB.collections.push(entry);
   syncEntryToExcel('collections', [entry.date, entry.loan, entry.name, entry.amount, entry.mode, entry.collectedBy, entry.receipt, entry.remarks, 'Settlement Payment']);
   if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
   if(DB.recordMeta[loan].status!=='Closed') DB.recordMeta[loan].status='Pending';
   DB.recordMeta[loan].settlementInProgress = { settlementAmount: settlementAmt };
-  await saveToIDB();
   clearCollectionForm();
+  await saveToIDB();
+  if(proofs.length){ await _fpSaveProofs('coll', entry.id, proofs); renderCollectionTable(); }
   renderCollectionStats();
   renderCollectionTable();
   renderFundingPool();
@@ -12142,6 +12173,8 @@ async function finalizeSettlementCollection(loan, thisAmt, pos, alreadyPaid, wai
   const settlementDate = document.getElementById('coll-date').value || new Date().toISOString().split('T')[0];
   const remarks = document.getElementById('coll-remarks').value || 'Full & final settlement';
   const finalSettlementAmount = (settlementAmt!=null && settlementAmt>0) ? settlementAmt : thisAmt;
+  const proofs = await _readFormProofs();
+  if(!proofs) return;
   const entry = {
     loan, amount: String(thisAmt),
     name: document.getElementById('coll-name').value || (r?getCust(r):''),
@@ -12158,6 +12191,8 @@ async function finalizeSettlementCollection(loan, thisAmt, pos, alreadyPaid, wai
     waivedAmount: waived,
     ts: new Date().toISOString(),
   };
+  entry.id = 'col_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  if(proofs.length) entry.proofCount = proofs.length;
   DB.collections.push(entry);
   syncEntryToExcel('collections', [entry.date, entry.loan, entry.name, entry.amount, entry.mode, entry.collectedBy, entry.receipt, entry.remarks, 'Full Settlement']);
   if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
@@ -12171,8 +12206,9 @@ async function finalizeSettlementCollection(loan, thisAmt, pos, alreadyPaid, wai
     remarks,
   };
   delete DB.recordMeta[loan].settlementInProgress;
-  await saveToIDB();
   clearCollectionForm();
+  await saveToIDB();
+  if(proofs.length){ await _fpSaveProofs('coll', entry.id, proofs); renderCollectionTable(); }
   renderCollectionStats();
   renderCollectionTable();
   renderFundingPool();
@@ -12183,6 +12219,7 @@ async function finalizeSettlementCollection(loan, thisAmt, pos, alreadyPaid, wai
   toast(`✅ Loan ${loan} SETTLED for ₹${thisAmt.toLocaleString('en-IN')} — case closed, ₹${waived.toLocaleString('en-IN')} waived`,'success');
 }
 function clearCollectionForm(){
+  const pf = document.getElementById('coll-form-proof'); if(pf) pf.value = '';
   if(collManualMode) setCollSearchMode(false);
   document.getElementById('coll-search').value = '';
   document.getElementById('coll-search-clear').style.display = 'none';
@@ -12340,7 +12377,7 @@ function renderCollectionTable(){
       ? (c.excessAfter ? `<span style="color:var(--green);font-weight:700;font-family:DM Sans,Segoe UI,sans-serif">POS PAID</span> <span style="color:var(--gold);font-weight:600;font-size:11px">(+${fmt(c.excessAfter)})</span>` : `<span style="color:var(--green);font-weight:700;font-family:DM Sans,Segoe UI,sans-serif">POS PAID</span>`)
       : `<span style="color:var(--red);font-weight:600">${fmt(rem)}</span>`;
     const loanEsc = (c.loan||'').replace(/'/g,"\\'");
-    const globalIdx = DB.collections.indexOf(c);
+    const globalIdx = (window._allColls||DB.collections).indexOf(c);
     return `<tr onclick="openDetail('${loanEsc}')" style="cursor:pointer" title="Click to open case file">
     <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--blue)">${c.loan}</td>
     <td>${c.name||'—'}</td>
@@ -17582,9 +17619,10 @@ renderCollectionStats = function() {
 const _origRenderCollTable = renderCollectionTable;
 renderCollectionTable = function() {
   const _saved = DB.collections;
+  window._allColls = _saved;
   DB.collections = getActiveCollections();
-  _origRenderCollTable.apply(this, arguments);
-  DB.collections = _saved;
+  try{ _origRenderCollTable.apply(this, arguments); }
+  finally{ DB.collections = _saved; window._allColls = null; }
 };
 
 // ---- Patch renderFollowups ----
