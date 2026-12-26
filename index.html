@@ -8877,7 +8877,17 @@ function openUpdateFileModal(loan){
   setTimeout(()=>document.getElementById('uf-remark').focus(),100);
 }
 function closeUpdateFileModal(){ document.getElementById('uf-modal').classList.remove('open'); }
+let _savingUpdate = false;
+// One save at a time: extra clicks on "Save Update" are ignored until the first finishes
 async function saveUpdateFile(){
+  if(_savingUpdate){ toast('Still saving, please wait','warning'); return; }
+  _savingUpdate = true;
+  const btn = document.querySelector('button[onclick="saveUpdateFile()"]');
+  if(btn) btn.disabled = true;
+  try{ await _doSaveUpdateFile(); }
+  finally{ _savingUpdate = false; if(btn) btn.disabled = false; }
+}
+async function _doSaveUpdateFile(){
   if(_blockIfViewOnly())return;
   const loan = document.getElementById('uf-loan').value;
   const dt = document.getElementById('uf-dt').value;
@@ -8906,6 +8916,8 @@ async function saveUpdateFile(){
     const bx=document.getElementById('uf-status-box'); if(bx) bx.scrollIntoView({block:'center',behavior:'smooth'});
     toast('Please select Active or Not Active','warning');return;
   }
+  if(collAmt && DB.collections.some(c=>c.loan===loan && parseFloat(c.amount)===parseFloat(collAmt) && c.date===collDate)
+     && !confirm(`₹${collAmt} on ${collDate} is already recorded for ${loan}. Save it again?`)) return;
   const user = (_currentUser&&_currentUser.role)||'Agent';
   const ts = new Date(dt).toISOString();
   if(!DB.recordMeta[loan]) DB.recordMeta[loan]={};
